@@ -24,7 +24,7 @@ test('admin portal builds and serves its own assets and safe sign-in return path
     const base = `http://127.0.0.1:${port}`;
     const entry = await fetch(base);
     assert.equal(entry.status, 200); assert.ok((await entry.text()).includes('/dist/admin/app.js'));
-    for (const path of ['/dashboard', '/content?section=careers', '/assessment-reviews', '/assessment-review?id=session-1', '/availability', '/bookings', '/booking?id=booking-1', '/documents?status=UNDER_REVIEW', '/document?id=doc-1', '/applicants?page=2', '/applicant?id=user-1', '/settings', '/login', '/dist/admin/app.js', '/dist/admin/app.css', '/styles/globals.css', '/styles/auth.css']) {
+    for (const path of ['/dashboard', '/content?section=careers', '/training', '/hiring', '/assessment-reviews', '/assessment-review?id=session-1', '/availability', '/bookings', '/booking?id=booking-1', '/documents?status=UNDER_REVIEW', '/document?id=doc-1', '/applicants?page=2', '/applicant?id=user-1', '/settings', '/login', '/dist/admin/app.js', '/dist/admin/app.css', '/styles/globals.css', '/styles/auth.css']) {
       assert.equal((await fetch(base + path)).status, 200, path);
     }
     for (const path of ['/dist/app.js', '/context/auth.js', '/app/admin/admin.test.js', '/register/google', '/package.json']) {
