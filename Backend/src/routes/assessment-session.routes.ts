@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { readFile } from 'node:fs/promises';
 import { audioUpload } from '../middleware/upload.js';
 import { authenticate, verified, applicant, authorize, admin } from '../middleware/authenticate.js';
@@ -192,6 +193,24 @@ assessmentInteractionAdminRouter.post(
       return s;
     });
     res.status(201).json({ data });
+  },
+);
+assessmentInteractionAdminRouter.patch(
+  '/scenarios/:id/approve',
+  authorize('assessments.manage'),
+  async (req, res) => {
+    z.object({ approved: z.literal(true) }).strict().parse(req.body);
+    const id = uuid.parse(req.params.id);
+    const data = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "AssessmentScenario" WHERE id=${id}::uuid FOR UPDATE`;
+      const scenario = await tx.assessmentScenario.findUnique({ where: { id } });
+      requireCondition(scenario, 404, 'NOT_FOUND', 'Assessment scenario not found');
+      if (scenario.approved) return scenario;
+      const approved = await tx.assessmentScenario.update({ where: { id }, data: { approved: true } });
+      await audit(tx, req.principal!.id, 'assessment.scenario_approved', id);
+      return approved;
+    });
+    res.json({ data });
   },
 );
 assessmentInteractionAdminRouter.put(

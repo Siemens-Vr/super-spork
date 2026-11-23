@@ -308,6 +308,7 @@ export type AssessmentBlueprintWhereInput = {
   requiresEquipment?: Prisma.BoolFilter<"AssessmentBlueprint"> | boolean
   interactionPolicy?: Prisma.JsonFilter<"AssessmentBlueprint">
   createdAt?: Prisma.DateTimeFilter<"AssessmentBlueprint"> | Date | string
+  setupDraft?: Prisma.XOR<Prisma.CareerSetupDraftNullableScalarRelationFilter, Prisma.CareerSetupDraftWhereInput> | null
   jobRole?: Prisma.XOR<Prisma.JobRoleScalarRelationFilter, Prisma.JobRoleWhereInput>
   framework?: Prisma.XOR<Prisma.CompetencyFrameworkScalarRelationFilter, Prisma.CompetencyFrameworkWhereInput>
   availability?: Prisma.AssessmentAvailabilityListRelationFilter
@@ -333,6 +334,7 @@ export type AssessmentBlueprintOrderByWithRelationInput = {
   requiresEquipment?: Prisma.SortOrder
   interactionPolicy?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  setupDraft?: Prisma.CareerSetupDraftOrderByWithRelationInput
   jobRole?: Prisma.JobRoleOrderByWithRelationInput
   framework?: Prisma.CompetencyFrameworkOrderByWithRelationInput
   availability?: Prisma.AssessmentAvailabilityOrderByRelationAggregateInput
@@ -362,6 +364,7 @@ export type AssessmentBlueprintWhereUniqueInput = Prisma.AtLeast<{
   requiresEquipment?: Prisma.BoolFilter<"AssessmentBlueprint"> | boolean
   interactionPolicy?: Prisma.JsonFilter<"AssessmentBlueprint">
   createdAt?: Prisma.DateTimeFilter<"AssessmentBlueprint"> | Date | string
+  setupDraft?: Prisma.XOR<Prisma.CareerSetupDraftNullableScalarRelationFilter, Prisma.CareerSetupDraftWhereInput> | null
   jobRole?: Prisma.XOR<Prisma.JobRoleScalarRelationFilter, Prisma.JobRoleWhereInput>
   framework?: Prisma.XOR<Prisma.CompetencyFrameworkScalarRelationFilter, Prisma.CompetencyFrameworkWhereInput>
   availability?: Prisma.AssessmentAvailabilityListRelationFilter
@@ -431,6 +434,7 @@ export type AssessmentBlueprintCreateInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedBlueprintInput
   jobRole: Prisma.JobRoleCreateNestedOneWithoutBlueprintsInput
   framework: Prisma.CompetencyFrameworkCreateNestedOneWithoutBlueprintsInput
   availability?: Prisma.AssessmentAvailabilityCreateNestedManyWithoutBlueprintInput
@@ -456,6 +460,7 @@ export type AssessmentBlueprintUncheckedCreateInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedBlueprintInput
   availability?: Prisma.AssessmentAvailabilityUncheckedCreateNestedManyWithoutBlueprintInput
   bookings?: Prisma.AssessmentBookingUncheckedCreateNestedManyWithoutBlueprintInput
   attempts?: Prisma.AssessmentAttemptUncheckedCreateNestedManyWithoutBlueprintInput
@@ -477,6 +482,7 @@ export type AssessmentBlueprintUpdateInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedBlueprintNestedInput
   jobRole?: Prisma.JobRoleUpdateOneRequiredWithoutBlueprintsNestedInput
   framework?: Prisma.CompetencyFrameworkUpdateOneRequiredWithoutBlueprintsNestedInput
   availability?: Prisma.AssessmentAvailabilityUpdateManyWithoutBlueprintNestedInput
@@ -502,6 +508,7 @@ export type AssessmentBlueprintUncheckedUpdateInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedBlueprintNestedInput
   availability?: Prisma.AssessmentAvailabilityUncheckedUpdateManyWithoutBlueprintNestedInput
   bookings?: Prisma.AssessmentBookingUncheckedUpdateManyWithoutBlueprintNestedInput
   attempts?: Prisma.AssessmentAttemptUncheckedUpdateManyWithoutBlueprintNestedInput
@@ -650,6 +657,11 @@ export type AssessmentBlueprintScalarRelationFilter = {
   isNot?: Prisma.AssessmentBlueprintWhereInput
 }
 
+export type AssessmentBlueprintNullableScalarRelationFilter = {
+  is?: Prisma.AssessmentBlueprintWhereInput | null
+  isNot?: Prisma.AssessmentBlueprintWhereInput | null
+}
+
 export type AssessmentBlueprintCreateNestedManyWithoutJobRoleInput = {
   create?: Prisma.XOR<Prisma.AssessmentBlueprintCreateWithoutJobRoleInput, Prisma.AssessmentBlueprintUncheckedCreateWithoutJobRoleInput> | Prisma.AssessmentBlueprintCreateWithoutJobRoleInput[] | Prisma.AssessmentBlueprintUncheckedCreateWithoutJobRoleInput[]
   connectOrCreate?: Prisma.AssessmentBlueprintCreateOrConnectWithoutJobRoleInput | Prisma.AssessmentBlueprintCreateOrConnectWithoutJobRoleInput[]
@@ -790,6 +802,22 @@ export type AssessmentBlueprintUpdateOneRequiredWithoutScenariosNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.AssessmentBlueprintUpdateToOneWithWhereWithoutScenariosInput, Prisma.AssessmentBlueprintUpdateWithoutScenariosInput>, Prisma.AssessmentBlueprintUncheckedUpdateWithoutScenariosInput>
 }
 
+export type AssessmentBlueprintCreateNestedOneWithoutSetupDraftInput = {
+  create?: Prisma.XOR<Prisma.AssessmentBlueprintCreateWithoutSetupDraftInput, Prisma.AssessmentBlueprintUncheckedCreateWithoutSetupDraftInput>
+  connectOrCreate?: Prisma.AssessmentBlueprintCreateOrConnectWithoutSetupDraftInput
+  connect?: Prisma.AssessmentBlueprintWhereUniqueInput
+}
+
+export type AssessmentBlueprintUpdateOneWithoutSetupDraftNestedInput = {
+  create?: Prisma.XOR<Prisma.AssessmentBlueprintCreateWithoutSetupDraftInput, Prisma.AssessmentBlueprintUncheckedCreateWithoutSetupDraftInput>
+  connectOrCreate?: Prisma.AssessmentBlueprintCreateOrConnectWithoutSetupDraftInput
+  upsert?: Prisma.AssessmentBlueprintUpsertWithoutSetupDraftInput
+  disconnect?: Prisma.AssessmentBlueprintWhereInput | boolean
+  delete?: Prisma.AssessmentBlueprintWhereInput | boolean
+  connect?: Prisma.AssessmentBlueprintWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AssessmentBlueprintUpdateToOneWithWhereWithoutSetupDraftInput, Prisma.AssessmentBlueprintUpdateWithoutSetupDraftInput>, Prisma.AssessmentBlueprintUncheckedUpdateWithoutSetupDraftInput>
+}
+
 export type AssessmentBlueprintCreateWithoutJobRoleInput = {
   id?: string
   version: number
@@ -805,6 +833,7 @@ export type AssessmentBlueprintCreateWithoutJobRoleInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedBlueprintInput
   framework: Prisma.CompetencyFrameworkCreateNestedOneWithoutBlueprintsInput
   availability?: Prisma.AssessmentAvailabilityCreateNestedManyWithoutBlueprintInput
   bookings?: Prisma.AssessmentBookingCreateNestedManyWithoutBlueprintInput
@@ -828,6 +857,7 @@ export type AssessmentBlueprintUncheckedCreateWithoutJobRoleInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedBlueprintInput
   availability?: Prisma.AssessmentAvailabilityUncheckedCreateNestedManyWithoutBlueprintInput
   bookings?: Prisma.AssessmentBookingUncheckedCreateNestedManyWithoutBlueprintInput
   attempts?: Prisma.AssessmentAttemptUncheckedCreateNestedManyWithoutBlueprintInput
@@ -897,6 +927,7 @@ export type AssessmentBlueprintCreateWithoutFrameworkInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedBlueprintInput
   jobRole: Prisma.JobRoleCreateNestedOneWithoutBlueprintsInput
   availability?: Prisma.AssessmentAvailabilityCreateNestedManyWithoutBlueprintInput
   bookings?: Prisma.AssessmentBookingCreateNestedManyWithoutBlueprintInput
@@ -920,6 +951,7 @@ export type AssessmentBlueprintUncheckedCreateWithoutFrameworkInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedBlueprintInput
   availability?: Prisma.AssessmentAvailabilityUncheckedCreateNestedManyWithoutBlueprintInput
   bookings?: Prisma.AssessmentBookingUncheckedCreateNestedManyWithoutBlueprintInput
   attempts?: Prisma.AssessmentAttemptUncheckedCreateNestedManyWithoutBlueprintInput
@@ -967,6 +999,7 @@ export type AssessmentBlueprintCreateWithoutAvailabilityInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedBlueprintInput
   jobRole: Prisma.JobRoleCreateNestedOneWithoutBlueprintsInput
   framework: Prisma.CompetencyFrameworkCreateNestedOneWithoutBlueprintsInput
   bookings?: Prisma.AssessmentBookingCreateNestedManyWithoutBlueprintInput
@@ -991,6 +1024,7 @@ export type AssessmentBlueprintUncheckedCreateWithoutAvailabilityInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedBlueprintInput
   bookings?: Prisma.AssessmentBookingUncheckedCreateNestedManyWithoutBlueprintInput
   attempts?: Prisma.AssessmentAttemptUncheckedCreateNestedManyWithoutBlueprintInput
   scenarios?: Prisma.BlueprintScenarioUncheckedCreateNestedManyWithoutBlueprintInput
@@ -1027,6 +1061,7 @@ export type AssessmentBlueprintUpdateWithoutAvailabilityInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedBlueprintNestedInput
   jobRole?: Prisma.JobRoleUpdateOneRequiredWithoutBlueprintsNestedInput
   framework?: Prisma.CompetencyFrameworkUpdateOneRequiredWithoutBlueprintsNestedInput
   bookings?: Prisma.AssessmentBookingUpdateManyWithoutBlueprintNestedInput
@@ -1051,6 +1086,7 @@ export type AssessmentBlueprintUncheckedUpdateWithoutAvailabilityInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedBlueprintNestedInput
   bookings?: Prisma.AssessmentBookingUncheckedUpdateManyWithoutBlueprintNestedInput
   attempts?: Prisma.AssessmentAttemptUncheckedUpdateManyWithoutBlueprintNestedInput
   scenarios?: Prisma.BlueprintScenarioUncheckedUpdateManyWithoutBlueprintNestedInput
@@ -1071,6 +1107,7 @@ export type AssessmentBlueprintCreateWithoutBookingsInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedBlueprintInput
   jobRole: Prisma.JobRoleCreateNestedOneWithoutBlueprintsInput
   framework: Prisma.CompetencyFrameworkCreateNestedOneWithoutBlueprintsInput
   availability?: Prisma.AssessmentAvailabilityCreateNestedManyWithoutBlueprintInput
@@ -1095,6 +1132,7 @@ export type AssessmentBlueprintUncheckedCreateWithoutBookingsInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedBlueprintInput
   availability?: Prisma.AssessmentAvailabilityUncheckedCreateNestedManyWithoutBlueprintInput
   attempts?: Prisma.AssessmentAttemptUncheckedCreateNestedManyWithoutBlueprintInput
   scenarios?: Prisma.BlueprintScenarioUncheckedCreateNestedManyWithoutBlueprintInput
@@ -1131,6 +1169,7 @@ export type AssessmentBlueprintUpdateWithoutBookingsInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedBlueprintNestedInput
   jobRole?: Prisma.JobRoleUpdateOneRequiredWithoutBlueprintsNestedInput
   framework?: Prisma.CompetencyFrameworkUpdateOneRequiredWithoutBlueprintsNestedInput
   availability?: Prisma.AssessmentAvailabilityUpdateManyWithoutBlueprintNestedInput
@@ -1155,6 +1194,7 @@ export type AssessmentBlueprintUncheckedUpdateWithoutBookingsInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedBlueprintNestedInput
   availability?: Prisma.AssessmentAvailabilityUncheckedUpdateManyWithoutBlueprintNestedInput
   attempts?: Prisma.AssessmentAttemptUncheckedUpdateManyWithoutBlueprintNestedInput
   scenarios?: Prisma.BlueprintScenarioUncheckedUpdateManyWithoutBlueprintNestedInput
@@ -1175,6 +1215,7 @@ export type AssessmentBlueprintCreateWithoutAttemptsInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedBlueprintInput
   jobRole: Prisma.JobRoleCreateNestedOneWithoutBlueprintsInput
   framework: Prisma.CompetencyFrameworkCreateNestedOneWithoutBlueprintsInput
   availability?: Prisma.AssessmentAvailabilityCreateNestedManyWithoutBlueprintInput
@@ -1199,6 +1240,7 @@ export type AssessmentBlueprintUncheckedCreateWithoutAttemptsInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedBlueprintInput
   availability?: Prisma.AssessmentAvailabilityUncheckedCreateNestedManyWithoutBlueprintInput
   bookings?: Prisma.AssessmentBookingUncheckedCreateNestedManyWithoutBlueprintInput
   scenarios?: Prisma.BlueprintScenarioUncheckedCreateNestedManyWithoutBlueprintInput
@@ -1235,6 +1277,7 @@ export type AssessmentBlueprintUpdateWithoutAttemptsInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedBlueprintNestedInput
   jobRole?: Prisma.JobRoleUpdateOneRequiredWithoutBlueprintsNestedInput
   framework?: Prisma.CompetencyFrameworkUpdateOneRequiredWithoutBlueprintsNestedInput
   availability?: Prisma.AssessmentAvailabilityUpdateManyWithoutBlueprintNestedInput
@@ -1259,6 +1302,7 @@ export type AssessmentBlueprintUncheckedUpdateWithoutAttemptsInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedBlueprintNestedInput
   availability?: Prisma.AssessmentAvailabilityUncheckedUpdateManyWithoutBlueprintNestedInput
   bookings?: Prisma.AssessmentBookingUncheckedUpdateManyWithoutBlueprintNestedInput
   scenarios?: Prisma.BlueprintScenarioUncheckedUpdateManyWithoutBlueprintNestedInput
@@ -1279,6 +1323,7 @@ export type AssessmentBlueprintCreateWithoutScenariosInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedBlueprintInput
   jobRole: Prisma.JobRoleCreateNestedOneWithoutBlueprintsInput
   framework: Prisma.CompetencyFrameworkCreateNestedOneWithoutBlueprintsInput
   availability?: Prisma.AssessmentAvailabilityCreateNestedManyWithoutBlueprintInput
@@ -1303,6 +1348,7 @@ export type AssessmentBlueprintUncheckedCreateWithoutScenariosInput = {
   requiresEquipment?: boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedBlueprintInput
   availability?: Prisma.AssessmentAvailabilityUncheckedCreateNestedManyWithoutBlueprintInput
   bookings?: Prisma.AssessmentBookingUncheckedCreateNestedManyWithoutBlueprintInput
   attempts?: Prisma.AssessmentAttemptUncheckedCreateNestedManyWithoutBlueprintInput
@@ -1339,6 +1385,7 @@ export type AssessmentBlueprintUpdateWithoutScenariosInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedBlueprintNestedInput
   jobRole?: Prisma.JobRoleUpdateOneRequiredWithoutBlueprintsNestedInput
   framework?: Prisma.CompetencyFrameworkUpdateOneRequiredWithoutBlueprintsNestedInput
   availability?: Prisma.AssessmentAvailabilityUpdateManyWithoutBlueprintNestedInput
@@ -1363,9 +1410,118 @@ export type AssessmentBlueprintUncheckedUpdateWithoutScenariosInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedBlueprintNestedInput
   availability?: Prisma.AssessmentAvailabilityUncheckedUpdateManyWithoutBlueprintNestedInput
   bookings?: Prisma.AssessmentBookingUncheckedUpdateManyWithoutBlueprintNestedInput
   attempts?: Prisma.AssessmentAttemptUncheckedUpdateManyWithoutBlueprintNestedInput
+}
+
+export type AssessmentBlueprintCreateWithoutSetupDraftInput = {
+  id?: string
+  version: number
+  title: string
+  durationMinutes: number
+  instructions: string
+  active?: boolean
+  requiresAuthenticatedIdentity?: boolean
+  requiresAuthenticatedAcademic?: boolean
+  onDemandEnabled?: boolean
+  onDemandCapacity?: number
+  requiresSupervision?: boolean
+  requiresEquipment?: boolean
+  interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  jobRole: Prisma.JobRoleCreateNestedOneWithoutBlueprintsInput
+  framework: Prisma.CompetencyFrameworkCreateNestedOneWithoutBlueprintsInput
+  availability?: Prisma.AssessmentAvailabilityCreateNestedManyWithoutBlueprintInput
+  bookings?: Prisma.AssessmentBookingCreateNestedManyWithoutBlueprintInput
+  attempts?: Prisma.AssessmentAttemptCreateNestedManyWithoutBlueprintInput
+  scenarios?: Prisma.BlueprintScenarioCreateNestedManyWithoutBlueprintInput
+}
+
+export type AssessmentBlueprintUncheckedCreateWithoutSetupDraftInput = {
+  id?: string
+  jobRoleId: string
+  frameworkId: string
+  version: number
+  title: string
+  durationMinutes: number
+  instructions: string
+  active?: boolean
+  requiresAuthenticatedIdentity?: boolean
+  requiresAuthenticatedAcademic?: boolean
+  onDemandEnabled?: boolean
+  onDemandCapacity?: number
+  requiresSupervision?: boolean
+  requiresEquipment?: boolean
+  interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  availability?: Prisma.AssessmentAvailabilityUncheckedCreateNestedManyWithoutBlueprintInput
+  bookings?: Prisma.AssessmentBookingUncheckedCreateNestedManyWithoutBlueprintInput
+  attempts?: Prisma.AssessmentAttemptUncheckedCreateNestedManyWithoutBlueprintInput
+  scenarios?: Prisma.BlueprintScenarioUncheckedCreateNestedManyWithoutBlueprintInput
+}
+
+export type AssessmentBlueprintCreateOrConnectWithoutSetupDraftInput = {
+  where: Prisma.AssessmentBlueprintWhereUniqueInput
+  create: Prisma.XOR<Prisma.AssessmentBlueprintCreateWithoutSetupDraftInput, Prisma.AssessmentBlueprintUncheckedCreateWithoutSetupDraftInput>
+}
+
+export type AssessmentBlueprintUpsertWithoutSetupDraftInput = {
+  update: Prisma.XOR<Prisma.AssessmentBlueprintUpdateWithoutSetupDraftInput, Prisma.AssessmentBlueprintUncheckedUpdateWithoutSetupDraftInput>
+  create: Prisma.XOR<Prisma.AssessmentBlueprintCreateWithoutSetupDraftInput, Prisma.AssessmentBlueprintUncheckedCreateWithoutSetupDraftInput>
+  where?: Prisma.AssessmentBlueprintWhereInput
+}
+
+export type AssessmentBlueprintUpdateToOneWithWhereWithoutSetupDraftInput = {
+  where?: Prisma.AssessmentBlueprintWhereInput
+  data: Prisma.XOR<Prisma.AssessmentBlueprintUpdateWithoutSetupDraftInput, Prisma.AssessmentBlueprintUncheckedUpdateWithoutSetupDraftInput>
+}
+
+export type AssessmentBlueprintUpdateWithoutSetupDraftInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  durationMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requiresAuthenticatedIdentity?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requiresAuthenticatedAcademic?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  onDemandEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  onDemandCapacity?: Prisma.IntFieldUpdateOperationsInput | number
+  requiresSupervision?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  jobRole?: Prisma.JobRoleUpdateOneRequiredWithoutBlueprintsNestedInput
+  framework?: Prisma.CompetencyFrameworkUpdateOneRequiredWithoutBlueprintsNestedInput
+  availability?: Prisma.AssessmentAvailabilityUpdateManyWithoutBlueprintNestedInput
+  bookings?: Prisma.AssessmentBookingUpdateManyWithoutBlueprintNestedInput
+  attempts?: Prisma.AssessmentAttemptUpdateManyWithoutBlueprintNestedInput
+  scenarios?: Prisma.BlueprintScenarioUpdateManyWithoutBlueprintNestedInput
+}
+
+export type AssessmentBlueprintUncheckedUpdateWithoutSetupDraftInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  jobRoleId?: Prisma.StringFieldUpdateOperationsInput | string
+  frameworkId?: Prisma.StringFieldUpdateOperationsInput | string
+  version?: Prisma.IntFieldUpdateOperationsInput | number
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  durationMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requiresAuthenticatedIdentity?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requiresAuthenticatedAcademic?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  onDemandEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  onDemandCapacity?: Prisma.IntFieldUpdateOperationsInput | number
+  requiresSupervision?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  availability?: Prisma.AssessmentAvailabilityUncheckedUpdateManyWithoutBlueprintNestedInput
+  bookings?: Prisma.AssessmentBookingUncheckedUpdateManyWithoutBlueprintNestedInput
+  attempts?: Prisma.AssessmentAttemptUncheckedUpdateManyWithoutBlueprintNestedInput
+  scenarios?: Prisma.BlueprintScenarioUncheckedUpdateManyWithoutBlueprintNestedInput
 }
 
 export type AssessmentBlueprintCreateManyJobRoleInput = {
@@ -1401,6 +1557,7 @@ export type AssessmentBlueprintUpdateWithoutJobRoleInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedBlueprintNestedInput
   framework?: Prisma.CompetencyFrameworkUpdateOneRequiredWithoutBlueprintsNestedInput
   availability?: Prisma.AssessmentAvailabilityUpdateManyWithoutBlueprintNestedInput
   bookings?: Prisma.AssessmentBookingUpdateManyWithoutBlueprintNestedInput
@@ -1424,6 +1581,7 @@ export type AssessmentBlueprintUncheckedUpdateWithoutJobRoleInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedBlueprintNestedInput
   availability?: Prisma.AssessmentAvailabilityUncheckedUpdateManyWithoutBlueprintNestedInput
   bookings?: Prisma.AssessmentBookingUncheckedUpdateManyWithoutBlueprintNestedInput
   attempts?: Prisma.AssessmentAttemptUncheckedUpdateManyWithoutBlueprintNestedInput
@@ -1481,6 +1639,7 @@ export type AssessmentBlueprintUpdateWithoutFrameworkInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedBlueprintNestedInput
   jobRole?: Prisma.JobRoleUpdateOneRequiredWithoutBlueprintsNestedInput
   availability?: Prisma.AssessmentAvailabilityUpdateManyWithoutBlueprintNestedInput
   bookings?: Prisma.AssessmentBookingUpdateManyWithoutBlueprintNestedInput
@@ -1504,6 +1663,7 @@ export type AssessmentBlueprintUncheckedUpdateWithoutFrameworkInput = {
   requiresEquipment?: Prisma.BoolFieldUpdateOperationsInput | boolean
   interactionPolicy?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedBlueprintNestedInput
   availability?: Prisma.AssessmentAvailabilityUncheckedUpdateManyWithoutBlueprintNestedInput
   bookings?: Prisma.AssessmentBookingUncheckedUpdateManyWithoutBlueprintNestedInput
   attempts?: Prisma.AssessmentAttemptUncheckedUpdateManyWithoutBlueprintNestedInput
@@ -1603,6 +1763,7 @@ export type AssessmentBlueprintSelect<ExtArgs extends runtime.Types.Extensions.I
   requiresEquipment?: boolean
   interactionPolicy?: boolean
   createdAt?: boolean
+  setupDraft?: boolean | Prisma.AssessmentBlueprint$setupDraftArgs<ExtArgs>
   jobRole?: boolean | Prisma.JobRoleDefaultArgs<ExtArgs>
   framework?: boolean | Prisma.CompetencyFrameworkDefaultArgs<ExtArgs>
   availability?: boolean | Prisma.AssessmentBlueprint$availabilityArgs<ExtArgs>
@@ -1675,6 +1836,7 @@ export type AssessmentBlueprintSelectScalar = {
 
 export type AssessmentBlueprintOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "jobRoleId" | "frameworkId" | "version" | "title" | "durationMinutes" | "instructions" | "active" | "requiresAuthenticatedIdentity" | "requiresAuthenticatedAcademic" | "onDemandEnabled" | "onDemandCapacity" | "requiresSupervision" | "requiresEquipment" | "interactionPolicy" | "createdAt", ExtArgs["result"]["assessmentBlueprint"]>
 export type AssessmentBlueprintInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  setupDraft?: boolean | Prisma.AssessmentBlueprint$setupDraftArgs<ExtArgs>
   jobRole?: boolean | Prisma.JobRoleDefaultArgs<ExtArgs>
   framework?: boolean | Prisma.CompetencyFrameworkDefaultArgs<ExtArgs>
   availability?: boolean | Prisma.AssessmentBlueprint$availabilityArgs<ExtArgs>
@@ -1695,6 +1857,7 @@ export type AssessmentBlueprintIncludeUpdateManyAndReturn<ExtArgs extends runtim
 export type $AssessmentBlueprintPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AssessmentBlueprint"
   objects: {
+    setupDraft: Prisma.$CareerSetupDraftPayload<ExtArgs> | null
     jobRole: Prisma.$JobRolePayload<ExtArgs>
     framework: Prisma.$CompetencyFrameworkPayload<ExtArgs>
     availability: Prisma.$AssessmentAvailabilityPayload<ExtArgs>[]
@@ -2113,6 +2276,7 @@ readonly fields: AssessmentBlueprintFieldRefs;
  */
 export interface Prisma__AssessmentBlueprintClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  setupDraft<T extends Prisma.AssessmentBlueprint$setupDraftArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AssessmentBlueprint$setupDraftArgs<ExtArgs>>): Prisma.Prisma__CareerSetupDraftClient<runtime.Types.Result.GetResult<Prisma.$CareerSetupDraftPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   jobRole<T extends Prisma.JobRoleDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.JobRoleDefaultArgs<ExtArgs>>): Prisma.Prisma__JobRoleClient<runtime.Types.Result.GetResult<Prisma.$JobRolePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   framework<T extends Prisma.CompetencyFrameworkDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.CompetencyFrameworkDefaultArgs<ExtArgs>>): Prisma.Prisma__CompetencyFrameworkClient<runtime.Types.Result.GetResult<Prisma.$CompetencyFrameworkPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   availability<T extends Prisma.AssessmentBlueprint$availabilityArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AssessmentBlueprint$availabilityArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AssessmentAvailabilityPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -2562,6 +2726,25 @@ export type AssessmentBlueprintDeleteManyArgs<ExtArgs extends runtime.Types.Exte
    * Limit how many AssessmentBlueprints to delete.
    */
   limit?: number
+}
+
+/**
+ * AssessmentBlueprint.setupDraft
+ */
+export type AssessmentBlueprint$setupDraftArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CareerSetupDraft
+   */
+  select?: Prisma.CareerSetupDraftSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CareerSetupDraft
+   */
+  omit?: Prisma.CareerSetupDraftOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CareerSetupDraftInclude<ExtArgs> | null
+  where?: Prisma.CareerSetupDraftWhereInput
 }
 
 /**

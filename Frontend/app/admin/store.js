@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { loadContent, mutateContent } from './content.js';
 
 export function recoveryCodeFile(codes) {
   return `VML NEXUS — Administrator recovery codes\n\nKeep this file private and store it somewhere safe.\nEach code can be used once instead of an authenticator code after setup is complete.\n\n${codes.join('\n')}\n`;
@@ -49,6 +50,7 @@ export function createAdminStore({ client, onChange = () => {} }) {
     else if (permissions.includes('assessments.review')) await client.assessmentReviews({ limit: 1 });
     else if (permissions.includes('trainers.manage')) await client.trainers({limit:1});
     else if (permissions.includes('assessments.manage')) await client.availability({ limit: 1 });
+    else if (permissions.includes('careers.manage')) await client.catalogue('careers', { limit: 1 });
     else { state.auth = 'denied'; state.authError = 'Your account has no workspace management permissions. Contact your institution operator.'; return; }
     state.auth = 'ready'; state.setup = null; state.authError = ''; state.authNotice = '';
   }
@@ -160,7 +162,8 @@ export function createAdminStore({ client, onChange = () => {} }) {
             hasDocs ? client.reviewDocuments({ page: 1, limit: 5 }) : null,
           ]);
           data = { applicants, active, suspended, documents };
-        } else if (page === 'trainers') data=await client.trainers(filters);
+        } else if (page === 'content') data = await loadContent(client, store.can, filters, () => current(version, owner) && request === pageVersion);
+        else if (page === 'trainers') data=await client.trainers(filters);
         else if (page==='trainer')data=await client.trainer(filters.id);
         else if (page==='trainer-invitations')data=await client.trainerInvitations(filters);
         else if (page === 'applicants') data = await client.applicants(filters);
@@ -203,7 +206,12 @@ export function createAdminStore({ client, onChange = () => {} }) {
       const version = generation, owner = state.user.id;
       state.busy = true; state.error = ''; state.notice = ''; state.fieldErrors = {}; onChange('mutation-state');
       try {
-        if (['invite-trainer','revoke-trainer-invitation','review-trainer'].includes(kind)) {
+        if (kind.startsWith('content-')) {
+          const notice = await mutateContent(client, state.data, store.can, kind, id, input);
+          if (!current(version, owner)) return false;
+          state.notice = notice;
+          return true;
+        } else if (['invite-trainer','revoke-trainer-invitation','review-trainer'].includes(kind)) {
           if (!store.can('trainers.manage'))throw new Error('Trainer management access is required.');
           if(kind==='invite-trainer')await client.inviteTrainer(input.email.trim().toLowerCase());
           else if(kind==='revoke-trainer-invitation')await client.revokeTrainerInvitation(id);
@@ -249,7 +257,7 @@ export function createAdminStore({ client, onChange = () => {} }) {
         if (!current(version, owner)) return false;
         if (!handle(error)) {
           state.error = text(error);
-          if (['NETWORK_ERROR','TRAINER_VERSION_CONFLICT'].includes(error.code)) { state.mutationUncertain = true; state.error += ' The outcome could not be confirmed. Refresh the record before submitting again.'; }
+          if (['NETWORK_ERROR','TRAINER_VERSION_CONFLICT'].includes(error.code) || kind.startsWith('content-') && (error.status >= 500 || error.status === 409)) { state.mutationUncertain = true; state.error += ' The outcome could not be confirmed. Refresh the record before submitting again.'; }
           for (const detail of error.details || []) state.fieldErrors[detail.path] = detail.message;
         }
         return false;

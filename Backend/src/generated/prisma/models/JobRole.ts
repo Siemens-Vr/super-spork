@@ -190,6 +190,7 @@ export type JobRoleWhereInput = {
   active?: Prisma.BoolFilter<"JobRole"> | boolean
   createdAt?: Prisma.DateTimeFilter<"JobRole"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"JobRole"> | Date | string
+  setupDraft?: Prisma.XOR<Prisma.CareerSetupDraftNullableScalarRelationFilter, Prisma.CareerSetupDraftWhereInput> | null
   industries?: Prisma.JobRoleIndustryListRelationFilter
   frameworks?: Prisma.CompetencyFrameworkListRelationFilter
   blueprints?: Prisma.AssessmentBlueprintListRelationFilter
@@ -203,6 +204,7 @@ export type JobRoleOrderByWithRelationInput = {
   active?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  setupDraft?: Prisma.CareerSetupDraftOrderByWithRelationInput
   industries?: Prisma.JobRoleIndustryOrderByRelationAggregateInput
   frameworks?: Prisma.CompetencyFrameworkOrderByRelationAggregateInput
   blueprints?: Prisma.AssessmentBlueprintOrderByRelationAggregateInput
@@ -219,6 +221,7 @@ export type JobRoleWhereUniqueInput = Prisma.AtLeast<{
   active?: Prisma.BoolFilter<"JobRole"> | boolean
   createdAt?: Prisma.DateTimeFilter<"JobRole"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"JobRole"> | Date | string
+  setupDraft?: Prisma.XOR<Prisma.CareerSetupDraftNullableScalarRelationFilter, Prisma.CareerSetupDraftWhereInput> | null
   industries?: Prisma.JobRoleIndustryListRelationFilter
   frameworks?: Prisma.CompetencyFrameworkListRelationFilter
   blueprints?: Prisma.AssessmentBlueprintListRelationFilter
@@ -256,6 +259,7 @@ export type JobRoleCreateInput = {
   active?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedCareerInput
   industries?: Prisma.JobRoleIndustryCreateNestedManyWithoutJobRoleInput
   frameworks?: Prisma.CompetencyFrameworkCreateNestedManyWithoutJobRoleInput
   blueprints?: Prisma.AssessmentBlueprintCreateNestedManyWithoutJobRoleInput
@@ -269,6 +273,7 @@ export type JobRoleUncheckedCreateInput = {
   active?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedCareerInput
   industries?: Prisma.JobRoleIndustryUncheckedCreateNestedManyWithoutJobRoleInput
   frameworks?: Prisma.CompetencyFrameworkUncheckedCreateNestedManyWithoutJobRoleInput
   blueprints?: Prisma.AssessmentBlueprintUncheckedCreateNestedManyWithoutJobRoleInput
@@ -282,6 +287,7 @@ export type JobRoleUpdateInput = {
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedCareerNestedInput
   industries?: Prisma.JobRoleIndustryUpdateManyWithoutJobRoleNestedInput
   frameworks?: Prisma.CompetencyFrameworkUpdateManyWithoutJobRoleNestedInput
   blueprints?: Prisma.AssessmentBlueprintUpdateManyWithoutJobRoleNestedInput
@@ -295,6 +301,7 @@ export type JobRoleUncheckedUpdateInput = {
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedCareerNestedInput
   industries?: Prisma.JobRoleIndustryUncheckedUpdateManyWithoutJobRoleNestedInput
   frameworks?: Prisma.CompetencyFrameworkUncheckedUpdateManyWithoutJobRoleNestedInput
   blueprints?: Prisma.AssessmentBlueprintUncheckedUpdateManyWithoutJobRoleNestedInput
@@ -360,6 +367,11 @@ export type JobRoleScalarRelationFilter = {
   isNot?: Prisma.JobRoleWhereInput
 }
 
+export type JobRoleNullableScalarRelationFilter = {
+  is?: Prisma.JobRoleWhereInput | null
+  isNot?: Prisma.JobRoleWhereInput | null
+}
+
 export type JobRoleCreateNestedOneWithoutIndustriesInput = {
   create?: Prisma.XOR<Prisma.JobRoleCreateWithoutIndustriesInput, Prisma.JobRoleUncheckedCreateWithoutIndustriesInput>
   connectOrCreate?: Prisma.JobRoleCreateOrConnectWithoutIndustriesInput
@@ -416,6 +428,22 @@ export type JobRoleUpdateOneRequiredWithoutAssessmentTargetsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.JobRoleUpdateToOneWithWhereWithoutAssessmentTargetsInput, Prisma.JobRoleUpdateWithoutAssessmentTargetsInput>, Prisma.JobRoleUncheckedUpdateWithoutAssessmentTargetsInput>
 }
 
+export type JobRoleCreateNestedOneWithoutSetupDraftInput = {
+  create?: Prisma.XOR<Prisma.JobRoleCreateWithoutSetupDraftInput, Prisma.JobRoleUncheckedCreateWithoutSetupDraftInput>
+  connectOrCreate?: Prisma.JobRoleCreateOrConnectWithoutSetupDraftInput
+  connect?: Prisma.JobRoleWhereUniqueInput
+}
+
+export type JobRoleUpdateOneWithoutSetupDraftNestedInput = {
+  create?: Prisma.XOR<Prisma.JobRoleCreateWithoutSetupDraftInput, Prisma.JobRoleUncheckedCreateWithoutSetupDraftInput>
+  connectOrCreate?: Prisma.JobRoleCreateOrConnectWithoutSetupDraftInput
+  upsert?: Prisma.JobRoleUpsertWithoutSetupDraftInput
+  disconnect?: Prisma.JobRoleWhereInput | boolean
+  delete?: Prisma.JobRoleWhereInput | boolean
+  connect?: Prisma.JobRoleWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.JobRoleUpdateToOneWithWhereWithoutSetupDraftInput, Prisma.JobRoleUpdateWithoutSetupDraftInput>, Prisma.JobRoleUncheckedUpdateWithoutSetupDraftInput>
+}
+
 export type JobRoleCreateWithoutIndustriesInput = {
   id?: string
   title: string
@@ -423,6 +451,7 @@ export type JobRoleCreateWithoutIndustriesInput = {
   active?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedCareerInput
   frameworks?: Prisma.CompetencyFrameworkCreateNestedManyWithoutJobRoleInput
   blueprints?: Prisma.AssessmentBlueprintCreateNestedManyWithoutJobRoleInput
   assessmentTargets?: Prisma.AssessmentTargetCreateNestedManyWithoutJobRoleInput
@@ -435,6 +464,7 @@ export type JobRoleUncheckedCreateWithoutIndustriesInput = {
   active?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedCareerInput
   frameworks?: Prisma.CompetencyFrameworkUncheckedCreateNestedManyWithoutJobRoleInput
   blueprints?: Prisma.AssessmentBlueprintUncheckedCreateNestedManyWithoutJobRoleInput
   assessmentTargets?: Prisma.AssessmentTargetUncheckedCreateNestedManyWithoutJobRoleInput
@@ -463,6 +493,7 @@ export type JobRoleUpdateWithoutIndustriesInput = {
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedCareerNestedInput
   frameworks?: Prisma.CompetencyFrameworkUpdateManyWithoutJobRoleNestedInput
   blueprints?: Prisma.AssessmentBlueprintUpdateManyWithoutJobRoleNestedInput
   assessmentTargets?: Prisma.AssessmentTargetUpdateManyWithoutJobRoleNestedInput
@@ -475,6 +506,7 @@ export type JobRoleUncheckedUpdateWithoutIndustriesInput = {
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedCareerNestedInput
   frameworks?: Prisma.CompetencyFrameworkUncheckedUpdateManyWithoutJobRoleNestedInput
   blueprints?: Prisma.AssessmentBlueprintUncheckedUpdateManyWithoutJobRoleNestedInput
   assessmentTargets?: Prisma.AssessmentTargetUncheckedUpdateManyWithoutJobRoleNestedInput
@@ -487,6 +519,7 @@ export type JobRoleCreateWithoutFrameworksInput = {
   active?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedCareerInput
   industries?: Prisma.JobRoleIndustryCreateNestedManyWithoutJobRoleInput
   blueprints?: Prisma.AssessmentBlueprintCreateNestedManyWithoutJobRoleInput
   assessmentTargets?: Prisma.AssessmentTargetCreateNestedManyWithoutJobRoleInput
@@ -499,6 +532,7 @@ export type JobRoleUncheckedCreateWithoutFrameworksInput = {
   active?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedCareerInput
   industries?: Prisma.JobRoleIndustryUncheckedCreateNestedManyWithoutJobRoleInput
   blueprints?: Prisma.AssessmentBlueprintUncheckedCreateNestedManyWithoutJobRoleInput
   assessmentTargets?: Prisma.AssessmentTargetUncheckedCreateNestedManyWithoutJobRoleInput
@@ -527,6 +561,7 @@ export type JobRoleUpdateWithoutFrameworksInput = {
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedCareerNestedInput
   industries?: Prisma.JobRoleIndustryUpdateManyWithoutJobRoleNestedInput
   blueprints?: Prisma.AssessmentBlueprintUpdateManyWithoutJobRoleNestedInput
   assessmentTargets?: Prisma.AssessmentTargetUpdateManyWithoutJobRoleNestedInput
@@ -539,6 +574,7 @@ export type JobRoleUncheckedUpdateWithoutFrameworksInput = {
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedCareerNestedInput
   industries?: Prisma.JobRoleIndustryUncheckedUpdateManyWithoutJobRoleNestedInput
   blueprints?: Prisma.AssessmentBlueprintUncheckedUpdateManyWithoutJobRoleNestedInput
   assessmentTargets?: Prisma.AssessmentTargetUncheckedUpdateManyWithoutJobRoleNestedInput
@@ -551,6 +587,7 @@ export type JobRoleCreateWithoutBlueprintsInput = {
   active?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedCareerInput
   industries?: Prisma.JobRoleIndustryCreateNestedManyWithoutJobRoleInput
   frameworks?: Prisma.CompetencyFrameworkCreateNestedManyWithoutJobRoleInput
   assessmentTargets?: Prisma.AssessmentTargetCreateNestedManyWithoutJobRoleInput
@@ -563,6 +600,7 @@ export type JobRoleUncheckedCreateWithoutBlueprintsInput = {
   active?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedCareerInput
   industries?: Prisma.JobRoleIndustryUncheckedCreateNestedManyWithoutJobRoleInput
   frameworks?: Prisma.CompetencyFrameworkUncheckedCreateNestedManyWithoutJobRoleInput
   assessmentTargets?: Prisma.AssessmentTargetUncheckedCreateNestedManyWithoutJobRoleInput
@@ -591,6 +629,7 @@ export type JobRoleUpdateWithoutBlueprintsInput = {
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedCareerNestedInput
   industries?: Prisma.JobRoleIndustryUpdateManyWithoutJobRoleNestedInput
   frameworks?: Prisma.CompetencyFrameworkUpdateManyWithoutJobRoleNestedInput
   assessmentTargets?: Prisma.AssessmentTargetUpdateManyWithoutJobRoleNestedInput
@@ -603,6 +642,7 @@ export type JobRoleUncheckedUpdateWithoutBlueprintsInput = {
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedCareerNestedInput
   industries?: Prisma.JobRoleIndustryUncheckedUpdateManyWithoutJobRoleNestedInput
   frameworks?: Prisma.CompetencyFrameworkUncheckedUpdateManyWithoutJobRoleNestedInput
   assessmentTargets?: Prisma.AssessmentTargetUncheckedUpdateManyWithoutJobRoleNestedInput
@@ -615,6 +655,7 @@ export type JobRoleCreateWithoutAssessmentTargetsInput = {
   active?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftCreateNestedOneWithoutPublishedCareerInput
   industries?: Prisma.JobRoleIndustryCreateNestedManyWithoutJobRoleInput
   frameworks?: Prisma.CompetencyFrameworkCreateNestedManyWithoutJobRoleInput
   blueprints?: Prisma.AssessmentBlueprintCreateNestedManyWithoutJobRoleInput
@@ -627,6 +668,7 @@ export type JobRoleUncheckedCreateWithoutAssessmentTargetsInput = {
   active?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedCreateNestedOneWithoutPublishedCareerInput
   industries?: Prisma.JobRoleIndustryUncheckedCreateNestedManyWithoutJobRoleInput
   frameworks?: Prisma.CompetencyFrameworkUncheckedCreateNestedManyWithoutJobRoleInput
   blueprints?: Prisma.AssessmentBlueprintUncheckedCreateNestedManyWithoutJobRoleInput
@@ -655,6 +697,7 @@ export type JobRoleUpdateWithoutAssessmentTargetsInput = {
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUpdateOneWithoutPublishedCareerNestedInput
   industries?: Prisma.JobRoleIndustryUpdateManyWithoutJobRoleNestedInput
   frameworks?: Prisma.CompetencyFrameworkUpdateManyWithoutJobRoleNestedInput
   blueprints?: Prisma.AssessmentBlueprintUpdateManyWithoutJobRoleNestedInput
@@ -667,9 +710,78 @@ export type JobRoleUncheckedUpdateWithoutAssessmentTargetsInput = {
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  setupDraft?: Prisma.CareerSetupDraftUncheckedUpdateOneWithoutPublishedCareerNestedInput
   industries?: Prisma.JobRoleIndustryUncheckedUpdateManyWithoutJobRoleNestedInput
   frameworks?: Prisma.CompetencyFrameworkUncheckedUpdateManyWithoutJobRoleNestedInput
   blueprints?: Prisma.AssessmentBlueprintUncheckedUpdateManyWithoutJobRoleNestedInput
+}
+
+export type JobRoleCreateWithoutSetupDraftInput = {
+  id?: string
+  title: string
+  description: string
+  active?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  industries?: Prisma.JobRoleIndustryCreateNestedManyWithoutJobRoleInput
+  frameworks?: Prisma.CompetencyFrameworkCreateNestedManyWithoutJobRoleInput
+  blueprints?: Prisma.AssessmentBlueprintCreateNestedManyWithoutJobRoleInput
+  assessmentTargets?: Prisma.AssessmentTargetCreateNestedManyWithoutJobRoleInput
+}
+
+export type JobRoleUncheckedCreateWithoutSetupDraftInput = {
+  id?: string
+  title: string
+  description: string
+  active?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  industries?: Prisma.JobRoleIndustryUncheckedCreateNestedManyWithoutJobRoleInput
+  frameworks?: Prisma.CompetencyFrameworkUncheckedCreateNestedManyWithoutJobRoleInput
+  blueprints?: Prisma.AssessmentBlueprintUncheckedCreateNestedManyWithoutJobRoleInput
+  assessmentTargets?: Prisma.AssessmentTargetUncheckedCreateNestedManyWithoutJobRoleInput
+}
+
+export type JobRoleCreateOrConnectWithoutSetupDraftInput = {
+  where: Prisma.JobRoleWhereUniqueInput
+  create: Prisma.XOR<Prisma.JobRoleCreateWithoutSetupDraftInput, Prisma.JobRoleUncheckedCreateWithoutSetupDraftInput>
+}
+
+export type JobRoleUpsertWithoutSetupDraftInput = {
+  update: Prisma.XOR<Prisma.JobRoleUpdateWithoutSetupDraftInput, Prisma.JobRoleUncheckedUpdateWithoutSetupDraftInput>
+  create: Prisma.XOR<Prisma.JobRoleCreateWithoutSetupDraftInput, Prisma.JobRoleUncheckedCreateWithoutSetupDraftInput>
+  where?: Prisma.JobRoleWhereInput
+}
+
+export type JobRoleUpdateToOneWithWhereWithoutSetupDraftInput = {
+  where?: Prisma.JobRoleWhereInput
+  data: Prisma.XOR<Prisma.JobRoleUpdateWithoutSetupDraftInput, Prisma.JobRoleUncheckedUpdateWithoutSetupDraftInput>
+}
+
+export type JobRoleUpdateWithoutSetupDraftInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  industries?: Prisma.JobRoleIndustryUpdateManyWithoutJobRoleNestedInput
+  frameworks?: Prisma.CompetencyFrameworkUpdateManyWithoutJobRoleNestedInput
+  blueprints?: Prisma.AssessmentBlueprintUpdateManyWithoutJobRoleNestedInput
+  assessmentTargets?: Prisma.AssessmentTargetUpdateManyWithoutJobRoleNestedInput
+}
+
+export type JobRoleUncheckedUpdateWithoutSetupDraftInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  title?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  industries?: Prisma.JobRoleIndustryUncheckedUpdateManyWithoutJobRoleNestedInput
+  frameworks?: Prisma.CompetencyFrameworkUncheckedUpdateManyWithoutJobRoleNestedInput
+  blueprints?: Prisma.AssessmentBlueprintUncheckedUpdateManyWithoutJobRoleNestedInput
+  assessmentTargets?: Prisma.AssessmentTargetUncheckedUpdateManyWithoutJobRoleNestedInput
 }
 
 
@@ -737,6 +849,7 @@ export type JobRoleSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   active?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  setupDraft?: boolean | Prisma.JobRole$setupDraftArgs<ExtArgs>
   industries?: boolean | Prisma.JobRole$industriesArgs<ExtArgs>
   frameworks?: boolean | Prisma.JobRole$frameworksArgs<ExtArgs>
   blueprints?: boolean | Prisma.JobRole$blueprintsArgs<ExtArgs>
@@ -773,6 +886,7 @@ export type JobRoleSelectScalar = {
 
 export type JobRoleOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "description" | "active" | "createdAt" | "updatedAt", ExtArgs["result"]["jobRole"]>
 export type JobRoleInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  setupDraft?: boolean | Prisma.JobRole$setupDraftArgs<ExtArgs>
   industries?: boolean | Prisma.JobRole$industriesArgs<ExtArgs>
   frameworks?: boolean | Prisma.JobRole$frameworksArgs<ExtArgs>
   blueprints?: boolean | Prisma.JobRole$blueprintsArgs<ExtArgs>
@@ -785,6 +899,7 @@ export type JobRoleIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
 export type $JobRolePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "JobRole"
   objects: {
+    setupDraft: Prisma.$CareerSetupDraftPayload<ExtArgs> | null
     industries: Prisma.$JobRoleIndustryPayload<ExtArgs>[]
     frameworks: Prisma.$CompetencyFrameworkPayload<ExtArgs>[]
     blueprints: Prisma.$AssessmentBlueprintPayload<ExtArgs>[]
@@ -1191,6 +1306,7 @@ readonly fields: JobRoleFieldRefs;
  */
 export interface Prisma__JobRoleClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  setupDraft<T extends Prisma.JobRole$setupDraftArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.JobRole$setupDraftArgs<ExtArgs>>): Prisma.Prisma__CareerSetupDraftClient<runtime.Types.Result.GetResult<Prisma.$CareerSetupDraftPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   industries<T extends Prisma.JobRole$industriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.JobRole$industriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JobRoleIndustryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   frameworks<T extends Prisma.JobRole$frameworksArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.JobRole$frameworksArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CompetencyFrameworkPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   blueprints<T extends Prisma.JobRole$blueprintsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.JobRole$blueprintsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AssessmentBlueprintPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -1620,6 +1736,25 @@ export type JobRoleDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Inter
    * Limit how many JobRoles to delete.
    */
   limit?: number
+}
+
+/**
+ * JobRole.setupDraft
+ */
+export type JobRole$setupDraftArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CareerSetupDraft
+   */
+  select?: Prisma.CareerSetupDraftSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CareerSetupDraft
+   */
+  omit?: Prisma.CareerSetupDraftOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CareerSetupDraftInclude<ExtArgs> | null
+  where?: Prisma.CareerSetupDraftWhereInput
 }
 
 /**

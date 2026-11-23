@@ -455,7 +455,8 @@ export const ModelName = {
   TrainerInvitation: 'TrainerInvitation',
   TrainerProfile: 'TrainerProfile',
   TrainerQualification: 'TrainerQualification',
-  TrainerReview: 'TrainerReview'
+  TrainerReview: 'TrainerReview',
+  CareerSetupDraft: 'CareerSetupDraft'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -471,7 +472,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "role" | "permission" | "userRole" | "rolePermission" | "applicantProfile" | "authIdentity" | "session" | "authChallenge" | "adminMfaCredential" | "auditLog" | "institution" | "institutionAlias" | "document" | "documentVerification" | "verificationEvidence" | "verificationStatusHistory" | "documentAnalysisJob" | "industry" | "company" | "companyIndustry" | "companySuggestion" | "jobRole" | "jobRoleIndustry" | "competency" | "competencyFramework" | "frameworkCompetency" | "assessmentBlueprint" | "assessmentAvailability" | "assessmentSlot" | "assessmentBooking" | "assessmentTarget" | "assessmentTargetIndustry" | "assessmentTargetCompany" | "assessmentTargetQualification" | "assessmentAttempt" | "assessmentRequirement" | "assessmentCompetencyResult" | "learningPlan" | "learningPlanItem" | "assessmentBookingEvent" | "notificationOutbox" | "rateLimitBucket" | "assessmentScenario" | "blueprintScenario" | "assessmentAccommodation" | "assessmentInteractionSession" | "assessmentConversationMessage" | "assessmentResponse" | "assessmentTranscription" | "transcriptCorrection" | "assessmentSpeech" | "assessmentSessionEvent" | "assessmentGraphCheckpoint" | "assessmentGraphWrite" | "trainerInvitation" | "trainerProfile" | "trainerQualification" | "trainerReview"
+    modelProps: "user" | "role" | "permission" | "userRole" | "rolePermission" | "applicantProfile" | "authIdentity" | "session" | "authChallenge" | "adminMfaCredential" | "auditLog" | "institution" | "institutionAlias" | "document" | "documentVerification" | "verificationEvidence" | "verificationStatusHistory" | "documentAnalysisJob" | "industry" | "company" | "companyIndustry" | "companySuggestion" | "jobRole" | "jobRoleIndustry" | "competency" | "competencyFramework" | "frameworkCompetency" | "assessmentBlueprint" | "assessmentAvailability" | "assessmentSlot" | "assessmentBooking" | "assessmentTarget" | "assessmentTargetIndustry" | "assessmentTargetCompany" | "assessmentTargetQualification" | "assessmentAttempt" | "assessmentRequirement" | "assessmentCompetencyResult" | "learningPlan" | "learningPlanItem" | "assessmentBookingEvent" | "notificationOutbox" | "rateLimitBucket" | "assessmentScenario" | "blueprintScenario" | "assessmentAccommodation" | "assessmentInteractionSession" | "assessmentConversationMessage" | "assessmentResponse" | "assessmentTranscription" | "transcriptCorrection" | "assessmentSpeech" | "assessmentSessionEvent" | "assessmentGraphCheckpoint" | "assessmentGraphWrite" | "trainerInvitation" | "trainerProfile" | "trainerQualification" | "trainerReview" | "careerSetupDraft"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -4841,6 +4842,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    CareerSetupDraft: {
+      payload: Prisma.$CareerSetupDraftPayload<ExtArgs>
+      fields: Prisma.CareerSetupDraftFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.CareerSetupDraftFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.CareerSetupDraftFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload>
+        }
+        findFirst: {
+          args: Prisma.CareerSetupDraftFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.CareerSetupDraftFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload>
+        }
+        findMany: {
+          args: Prisma.CareerSetupDraftFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload>[]
+        }
+        create: {
+          args: Prisma.CareerSetupDraftCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload>
+        }
+        createMany: {
+          args: Prisma.CareerSetupDraftCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.CareerSetupDraftCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload>[]
+        }
+        delete: {
+          args: Prisma.CareerSetupDraftDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload>
+        }
+        update: {
+          args: Prisma.CareerSetupDraftUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload>
+        }
+        deleteMany: {
+          args: Prisma.CareerSetupDraftDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.CareerSetupDraftUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.CareerSetupDraftUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload>[]
+        }
+        upsert: {
+          args: Prisma.CareerSetupDraftUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CareerSetupDraftPayload>
+        }
+        aggregate: {
+          args: Prisma.CareerSetupDraftAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateCareerSetupDraft>
+        }
+        groupBy: {
+          args: Prisma.CareerSetupDraftGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CareerSetupDraftGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.CareerSetupDraftCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CareerSetupDraftCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -5680,6 +5755,23 @@ export const TrainerReviewScalarFieldEnum = {
 export type TrainerReviewScalarFieldEnum = (typeof TrainerReviewScalarFieldEnum)[keyof typeof TrainerReviewScalarFieldEnum]
 
 
+export const CareerSetupDraftScalarFieldEnum = {
+  id: 'id',
+  version: 'version',
+  step: 'step',
+  data: 'data',
+  createdById: 'createdById',
+  updatedById: 'updatedById',
+  publishedCareerId: 'publishedCareerId',
+  publishedBlueprintId: 'publishedBlueprintId',
+  publishedAt: 'publishedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type CareerSetupDraftScalarFieldEnum = (typeof CareerSetupDraftScalarFieldEnum)[keyof typeof CareerSetupDraftScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -6230,6 +6322,7 @@ export type GlobalOmitConfig = {
   trainerProfile?: Prisma.TrainerProfileOmit
   trainerQualification?: Prisma.TrainerQualificationOmit
   trainerReview?: Prisma.TrainerReviewOmit
+  careerSetupDraft?: Prisma.CareerSetupDraftOmit
 }
 
 /* Types for Logging */

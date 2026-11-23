@@ -1,3 +1,4 @@
+import * as setup from '../src/validators/career-setup.schema.js';
 import { writeFileSync } from 'node:fs';
 import YAML from 'yaml';
 import { format } from 'prettier';
@@ -215,6 +216,7 @@ const schemas: Record<string, Schema> = {
     ),
     createdAt: date,
   }),
+  CareerSetupData: json(setup.setupDataSchema),
   Blueprint: object({
     id,
     jobRoleId: id,
@@ -233,6 +235,7 @@ const schemas: Record<string, Schema> = {
     requiresEquipment: { type: 'boolean' },
     jobRole: ref('Career'),
     framework: ref('Framework'),
+    scenarios: array(object({ blueprintId: id, scenarioId: id, position: { type: 'integer' } })),
     createdAt: date,
   }),
   Eligibility: object({
@@ -363,6 +366,8 @@ const schemas: Record<string, Schema> = {
   }),
 };
 const inputs = {
+  CareerSetupSave: setup.setupSaveSchema,
+  CareerSetupPublish: setup.setupPublishSchema,
   Register: auth.registerSchema,
   LoginInput: auth.loginSchema,
   VerifyCode: auth.codeSchema,
@@ -379,6 +384,7 @@ const inputs = {
   ReviewInput: document.reviewSchema,
   EvidenceInput: document.evidenceSchema,
   BookingInput: assessment.bookingSchema,
+  ScenarioApprovalInput: z.object({ approved: z.literal(true) }).strict(),
   OnDemandInput: assessment.onDemandSchema,
   DeliveryInput: assessment.deliverySchema,
   AssessmentTargetInput: target.targetSchema,
@@ -1687,6 +1693,83 @@ add(
   'Assign approved scenarios in presentation order',
   'Administration',
   { input: 'ScenarioAssignmentInput', description: adminDescription },
+);
+add('get', '/admin/career-setups', 'List private resumable career setup drafts', 'Administration', {
+  output: array(
+    object({
+      id,
+      title: str,
+      version: { type: 'integer' },
+      step: { type: 'integer' },
+      updatedAt: date,
+    }),
+  ),
+  description:
+    'Requires careers.manage or assessments.manage and recent admin MFA. Returns metadata only; drafts are never applicant catalogue records.',
+});
+add('get', '/admin/career-setups/{id}', 'Read a saved career setup draft', 'Administration', {
+  output: object({
+    id,
+    version: { type: 'integer' },
+    step: { type: 'integer' },
+    data: json(setup.setupDataSchema),
+    publishedAt: { type: ['string', 'null'], format: 'date-time' },
+    publishedCareerId: { type: ['string', 'null'], format: 'uuid' },
+    publishedBlueprintId: { type: ['string', 'null'], format: 'uuid' },
+  }),
+  description:
+    'Requires careers.manage or assessments.manage and recent MFA. Scenario questions and private evaluation criteria are omitted without assessments.manage.',
+});
+add(
+  'put',
+  '/admin/career-setups/{id}',
+  'Save one career setup step with optimistic version checking',
+  'Administration',
+  {
+    input: 'CareerSetupSave',
+    description:
+      'Use a client-generated UUID and version 0 for the first save. Career and skills steps require careers.manage; assessment, scenarios and availability require assessments.manage. Section values follow CareerSetupData. Incomplete bounded drafts are allowed. Version conflicts require an explicit reload. Writes are audited; payloads are limited to 3 MB.',
+  },
+);
+add(
+  'get',
+  '/admin/career-setups/{id}/review',
+  'Check saved setup completeness and publication readiness',
+  'Administration',
+  {
+    output: object({
+      version: { type: 'integer' },
+      ready: { type: 'boolean' },
+      canPublish: { type: 'boolean' },
+      issues: array(object({ step: { type: 'integer' }, message: str })),
+    }),
+    description:
+      'Requires careers.manage or assessments.manage with recent MFA. Issues are limited to steps the administrator may edit. Full publication readiness requires both permissions.',
+  },
+);
+add(
+  'post',
+  '/admin/career-setups/{id}/publish',
+  'Approve and publish a complete career assessment atomically',
+  'Administration',
+  {
+    input: 'CareerSetupPublish',
+    output: object({ careerId: id, blueprintId: id }),
+    description:
+      'Requires both careers.manage and assessments.manage and recent MFA. Explicitly approves the rubric and new scenarios. Validates current references, weights, coverage and scheduled/on-demand delivery, then commits all content, capacity and publication audit together. Failed transactions expose no partial career; repeat publication returns its original outcome.',
+  },
+);
+add(
+  'patch',
+  '/admin/scenarios/{id}/approve',
+  'Approve a draft assessment scenario',
+  'Administration',
+  {
+    input: 'ScenarioApprovalInput',
+    output: ref('Scenario'),
+    description:
+      'Requires ADMIN, verified email, assessments.manage and recent MFA. Approval is audited and repeatable; scenario content is unchanged. Create a new version to change its questions or criteria.',
+  },
 );
 add(
   'put',

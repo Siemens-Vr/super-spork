@@ -31,7 +31,7 @@ files['/'] = [new URL(`app/${portal}/index.html`, root), 'text/html'];
 const authPaths = new Set(['/login', '/signup', '/register', '/forgot-password', '/reset-password', '/verify-email', '/register/google', '/auth/google/callback']);
 const pagePaths = new Set(portal === 'applicant'
   ? ['/', '/dashboard', '/workspaces', '/onboarding', '/documents', '/document', '/upload', '/careers', '/career', '/target', '/booking', '/preflight', '/assessment', '/results', '/learning', '/settings', '/help', '/privacy', '/mfa', ...authPaths]
-  : portal === 'admin' ? ['/', '/dashboard', '/assessment-reviews', '/assessment-review', '/availability', '/bookings', '/booking', '/applicants', '/applicant', '/documents', '/identity', '/document', '/settings', '/login', '/forgot-password', '/reset-password', '/trainers', '/trainer', '/trainer-invitations'] : portal==='trainer'?['/','/dashboard','/profile','/qualifications','/invitations/accept']:['/']);
+  : portal === 'admin' ? ['/', '/dashboard', '/assessment-reviews', '/assessment-review', '/content', '/availability', '/bookings', '/booking', '/applicants', '/applicant', '/documents', '/identity', '/document', '/settings', '/login', '/forgot-password', '/reset-password', '/trainers', '/trainer', '/trainer-invitations'] : portal==='trainer'?['/','/dashboard','/profile','/qualifications','/invitations/accept']:['/']);
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const pathname = url.pathname.replace(/\/+$/, '') || '/';

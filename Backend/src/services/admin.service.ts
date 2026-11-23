@@ -58,6 +58,7 @@ export async function listCatalogue(kind: CatalogueKind, skip: number, take: num
         include: {
           framework: { select: { approved: true, scope: true } },
           jobRole: { select: { title: true, active: true } },
+          scenarios: { orderBy: { position: 'asc' } },
         },
       });
   }

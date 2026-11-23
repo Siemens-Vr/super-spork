@@ -208,3 +208,76 @@
 }
 
 .admin-availability-modal { width: min(850px,calc(100vw - 32px)); }
+
+.admin-content-modal { width: min(900px,calc(100vw - 32px)); }
+.content-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0; }
+.content-tabs a { padding: 10px 14px; font-size: 12px; border: 1px solid var(--border); border-radius: 8px; background: white; }
+.content-tabs a[aria-current="page"] { background: #eeedf7; color: var(--primary); border-color: #bdb6da; font-weight: 650; }
+.content-choices { max-height: 250px; overflow: auto; padding: 16px !important; margin-bottom: 20px !important; border: 1px solid var(--border) !important; border-radius: 8px; }
+.content-choices legend { font-size: 12px; font-weight: 600; padding: 0 6px; }
+.content-edit-row { padding: 18px; margin-bottom: 18px; background: #f8f8fc; border: 1px solid var(--border); border-radius: 9px; }
+.content-record-details { padding: 12px 0; white-space: normal; }
+.content-record-details p, .content-record-details li { overflow-wrap: anywhere; }
+.content-record-heading { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.content-record-heading h3 { overflow-wrap: anywhere; }
+.content-form-actions { margin-top: 24px; }
+.admin-content-modal [data-scope][hidden] { display: none; }
+.admin-content-modal .form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+@media(max-width:760px) { .admin-content-modal .form-grid { grid-template-columns: minmax(0,1fr); } .content-tabs a { flex: 1 1 auto; text-align: center; } }
+
+/* Keep career content text consistent with the compact admin layout. */
+.admin-career-content, .admin-content-modal { font-size: 12px; line-height: 1.65; }
+.admin-career-content p, .admin-content-modal p, .admin-content-modal .field input,
+.admin-content-modal .field select, .admin-content-modal .field textarea,
+.admin-career-content .field input, .admin-career-content .field select,
+.admin-career-content table, .admin-career-content th, .admin-career-content td small,
+.admin-career-content .badge, .admin-content-modal .badge,
+.admin-career-content .btn, .admin-content-modal .btn,
+.admin-career-content .field label, .admin-content-modal .field label,
+.admin-career-content .admin-pagination, .admin-career-content .content-tabs a,
+.admin-content-modal .content-choices legend, .admin-content-modal .check { font-size: 12px; }
+
+.setup-progress { display: flex; gap: 6px; overflow-x: auto; padding: 5px; margin-bottom: 18px; border-radius: 10px; background: #f2f1f8; }
+.setup-progress button { display: inline-flex; align-items: center; gap: 7px; flex: 1 0 auto; border: 1px solid transparent; border-radius: 8px; padding: 10px; background: transparent; color: var(--muted); font-size: 12px; }
+.setup-progress button[aria-current="step"] { background: white; color: var(--primary); border-color: #d5d0e7; font-weight: 600; }
+.setup-progress button span { display: grid; place-items: center; width: 23px; height: 23px; border: 1px solid currentColor; border-radius: 50%; }
+.setup-save-status { margin-bottom: 20px; }
+.setup-review { margin: 20px 0; }
+.setup-review dt { font-weight: 650; margin-top: 20px; }
+.setup-review dd { margin: 8px 0 0; overflow-wrap: anywhere; }
+.setup-review li { margin-bottom: 14px; }
+.setup-checklist { margin-top: 20px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.setup-checklist ul { margin: 10px 0; padding-left: 20px; }
+.setup-checklist .btn { white-space: normal; text-align: left; justify-content: flex-start; margin: 4px 0; }
+.setup-draft-list { list-style: none; padding: 0; margin: 0; }
+.setup-draft-list li { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.setup-draft-list strong { overflow-wrap: anywhere; }
+.admin-career-content .setup-draft-list { margin-bottom: 16px; }
+.career-setup-modal #setup-step-title:focus { outline: none; }
+.setup-skills-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 24px 0 16px; }
+.setup-skills-toolbar h4, .setup-skills-toolbar p { margin: 0; }
+.setup-skills-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 9px; }
+.admin-content-modal .setup-skills-table { width: 100%; min-width: 680px; font-size: 12px; border-collapse: collapse; }
+.admin-content-modal .setup-skills-table th { font-size: 12px; padding: 12px; text-align: left; background: #f8f8fc; }
+.admin-content-modal .setup-skills-table td { padding: 12px; border-top: 1px solid var(--border); vertical-align: middle; }
+.setup-skills-table td:first-child { min-width: 165px; max-width: 240px; overflow-wrap: anywhere; }
+.setup-skills-table td:nth-child(2) { max-width: 120px; overflow-wrap: anywhere; }
+.setup-skill-code { display: block; max-width: 145px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup-skills-table small, .setup-skill-option small { display: block; color: var(--muted); font-size: 12px; }
+.setup-skills-table input[type="number"] { width: 80px; padding: 9px; border: 1px solid var(--border); border-radius: 6px; font: inherit; color: inherit; background: white; }
+.setup-skills-table .inline-actions { flex-wrap: nowrap; gap: 6px; }
+.setup-skills-table .btn { padding: 8px 10px; }
+.setup-skills-empty { text-align: center; padding: 30px 20px; border: 1px dashed #cbc6df; border-radius: 9px; background: #faf9fd; }
+.setup-skills-empty p { margin-bottom: 0; }
+.setup-weight-status { margin: 16px 0 8px; padding: 12px 14px; background: #f4f2f9; border: 1px solid var(--border); border-radius: 8px; color: var(--primary); }
+.setup-weight-status.is-complete { color: #326d50; background: #edf7f0; border-color: #c7e2d0; }
+.admin-portal .setup-skill-picker { border: 1px solid var(--border); border-radius: 8px; padding: 8px 16px; margin-bottom: 12px; max-height: 320px; overflow-y: auto; }
+.setup-skill-picker legend { padding: 0 6px; font-weight: 600; }
+.setup-skill-option { padding: 12px 0; border-bottom: 1px solid var(--border); margin: 0; align-items: flex-start; }
+.setup-skill-option:last-of-type { border-bottom: 0; }
+.setup-skill-option span { min-width: 0; overflow-wrap: anywhere; }
+.setup-skill-option[hidden], [data-skill-no-results][hidden] { display: none; }
+.setup-skill-definition { padding: 16px; background: #f8f8fc; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 20px; overflow-wrap: anywhere; }
+.setup-skill-guidance { border-top: 1px solid var(--border); padding-top: 16px; }
+.setup-skill-guidance summary { cursor: pointer; color: var(--primary); font-weight: 600; margin-bottom: 16px; }
+@media(max-width:760px) { .setup-draft-list li { flex-wrap: wrap; } .setup-progress button { padding: 8px; } }

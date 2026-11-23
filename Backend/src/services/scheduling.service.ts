@@ -184,42 +184,42 @@ export async function createAvailability(
   actorId: string,
   input: z.infer<typeof availabilitySchema>,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const b = await tx.assessmentBlueprint.findUnique({
-      where: { id: input.blueprintId },
-      include: { framework: true },
-    });
-    requireCondition(
-      b?.active && b.framework.approved,
-      422,
-      'BLUEPRINT_INVALID',
-      'Select an active, approved blueprint',
-    );
-    const startsAt = new Date(input.startsAt),
-      endsAt = new Date(input.endsAt);
-    requireCondition(
-      startsAt > new Date() && endsAt.getTime() - startsAt.getTime() <= 90 * 86400000,
-      422,
-      'INVALID_WINDOW',
-      'Availability must be future and at most 90 days long',
-    );
-    const slots = generateSlots(startsAt, endsAt, b.durationMinutes);
-    requireCondition(
-      slots.length,
-      422,
-      'INVALID_WINDOW',
-      'Window must fit at least one assessment',
-    );
-    const a = await tx.assessmentAvailability.create({
-      data: { ...input, startsAt, endsAt, slots: { create: slots } },
-      include: { slots: true },
-    });
-    await audit(tx, actorId, 'assessment.availability_created', a.id, {
-      slotCount: slots.length,
-      capacity: input.capacity,
-    });
-    return a;
+  return prisma.$transaction((tx) => createAvailabilityInTransaction(tx, actorId, input));
+}
+export async function createAvailabilityInTransaction(
+  tx: Tx,
+  actorId: string,
+  input: z.infer<typeof availabilitySchema>,
+) {
+  const b = await tx.assessmentBlueprint.findUnique({
+    where: { id: input.blueprintId },
+    include: { framework: true },
   });
+  requireCondition(
+    b?.active && b.framework.approved,
+    422,
+    'BLUEPRINT_INVALID',
+    'Select an active, approved blueprint',
+  );
+  const startsAt = new Date(input.startsAt),
+    endsAt = new Date(input.endsAt);
+  requireCondition(
+    startsAt > new Date() && endsAt.getTime() - startsAt.getTime() <= 90 * 86400000,
+    422,
+    'INVALID_WINDOW',
+    'Availability must be future and at most 90 days long',
+  );
+  const slots = generateSlots(startsAt, endsAt, b.durationMinutes);
+  requireCondition(slots.length, 422, 'INVALID_WINDOW', 'Window must fit at least one assessment');
+  const a = await tx.assessmentAvailability.create({
+    data: { ...input, startsAt, endsAt, slots: { create: slots } },
+    include: { slots: true },
+  });
+  await audit(tx, actorId, 'assessment.availability_created', a.id, {
+    slotCount: slots.length,
+    capacity: input.capacity,
+  });
+  return a;
 }
 export async function availableSlots(
   applicantId: string,

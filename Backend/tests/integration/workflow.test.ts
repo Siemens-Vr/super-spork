@@ -514,6 +514,115 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
     await expect(reserveOnDemand(p.id, blueprint.id, 'scenario-not-immediate')).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
     expect(await prisma.assessmentBooking.count({ where: { applicantId: p.id, onDemand: true } })).toBe(0);
   });
+  it('content authoring exposes assigned scenario order and approves drafts only with assessment permission and recent MFA', async () => {
+    const { p, blueprint } = await interactionFixture({ allowText: true }, false);
+    const current = await prisma.blueprintScenario.findMany({ where: { blueprintId: blueprint.id }, orderBy: { position: 'asc' } });
+    const first = await prisma.assessmentScenario.findUniqueOrThrow({ where: { id: current[0]!.scenarioId } });
+    const manager = await adminSession();
+    const created = await post(manager, '/admin/scenarios', { code: `CONTENT-${++sequence}`, version: 1, title: 'Draft PLC diagnostic scenario', prompt: 'Describe how you would investigate a sensor fault safely.', evaluationCriteria: 'Assess safe isolation, observations and systematic fault diagnosis.', competencyIds: first.competencyIds, maxFollowups: 2, approved: false });
+    expect(created.status).toBe(201);
+    const id = created.body.data.id as string;
+    const approve = async (agent: Agent, body: object = { approved: true }) => agent.patch(`/api/v1/admin/scenarios/${id}/approve`).set('X-CSRF-Token', await csrf(agent)).send(body);
+    expect((await approve(p.a)).status).toBe(403);
+    expect((await approve(manager, { approved: true, prompt: 'Injected replacement question' })).status).toBe(422);
+    expect((await approve(manager)).body.data.approved).toBe(true);
+    expect((await approve(manager)).status).toBe(200);
+    expect(await prisma.auditLog.count({ where: { action: 'assessment.scenario_approved', resourceId: id } })).toBe(1);
+    const saved = await prisma.assessmentScenario.findUniqueOrThrow({ where: { id } });
+    expect(saved.prompt).toBe(created.body.data.prompt);
+    const list = await manager.get('/api/v1/admin/blueprints?limit=100');
+    expect(list.status).toBe(200);
+    const listed = list.body.data.find((b: { id: string }) => b.id === blueprint.id);
+    expect(listed.scenarios.map((r: { scenarioId: string }) => r.scenarioId)).toEqual(current.map(r => r.scenarioId));
+    const applicantView = await p.a.get(`/api/v1/assessments/blueprints/${blueprint.id}`);
+    expect(applicantView.status).toBe(200);
+    expect(applicantView.body.data.scenarios).toBeUndefined();
+    expect(JSON.stringify(applicantView.body)).not.toContain(saved.evaluationCriteria);
+    const noMfa = await adminSession(false);
+    expect((await approve(noMfa)).status).toBe(403);
+  });
+  async function setupFixture(a: Agent, mode: 'scheduled' | 'on-demand' = 'on-demand') {
+    const industry = await prisma.industry.findFirstOrThrow({ where: { active: true } });
+    const id = crypto.randomUUID(), skill = crypto.randomUUID(), scenario = crypto.randomUUID(), index = ++sequence;
+    const data = {
+      career: { title: `Wizard career ${index}`, description: 'Career created through the complete setup wizard.', industryIds: [industry.id] },
+      skills: { title: 'Wizard core framework', rows: [{ key: skill, code: `WIZARD_SKILL_${index}`, name: 'Safe PLC diagnosis', description: 'Diagnose industrial controls using safe procedures.', weight: '100', requiredScore: '70', learningObjective: 'Demonstrate safe systematic fault diagnosis.', learningResources: '' }] },
+      assessment: { title: 'Wizard PLC assessment', durationMinutes: '10', instructions: 'Explain a safe systematic diagnostic approach.', language: 'en', allowText: true, requiresAuthenticatedIdentity: false, requiresAuthenticatedAcademic: false, cameraPurpose: 'Camera preview stays on your device; video is not uploaded.', accommodationInstructions: 'Contact the assessment provider if a required device is unavailable.' },
+      scenarios: { rows: [{ key: scenario, code: `WIZARD_SCENARIO_${index}`, title: 'Safe motor diagnosis', prompt: 'A motor fails to start. Explain how to diagnose its PLC logic safely.', evaluationCriteria: 'Check safe isolation, interlocks, systematic diagnosis and verified recovery.', maxFollowups: '2', competencyKeys: [skill] }] },
+      availability: { mode, requiresSupervision: false, requiresEquipment: false, onDemandCapacity: '2', startsAt: new Date(Date.now() + 86400000).toISOString().slice(0, 16), endsAt: new Date(Date.now() + 90000000).toISOString().slice(0, 16), timezone: 'UTC', capacity: '2', minNoticeMinutes: '60', maxHorizonDays: '90', cancellationNoticeMinutes: '60', rescheduleLimit: '2' },
+    };
+    let version = 0;
+    for (const [step, [section, value]] of Object.entries(data).entries()) {
+      const saved = await a.put(`/api/v1/admin/career-setups/${id}`).set('X-CSRF-Token', await csrf(a)).send({ version, section, value, step: step + 1 });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200); version = saved.body.data.version;
+    }
+    return { id, version, data, skill, scenario, industry };
+  }
+  it('career setup drafts remain private, resume safely and publish one complete on-demand assessment atomically', async () => {
+    const a = await adminSession(), fixture = await setupFixture(a);
+    expect(await prisma.jobRole.count({ where: { title: fixture.data.career.title } })).toBe(0);
+    const restored = await a.get(`/api/v1/admin/career-setups/${fixture.id}`);
+    expect(restored.body.data.data.scenarios).toEqual(fixture.data.scenarios);
+    const listed = await a.get('/api/v1/admin/career-setups?limit=100');
+    expect(JSON.stringify(listed.body)).not.toContain(fixture.data.scenarios.rows[0]!.evaluationCriteria);
+    expect((await a.get(`/api/v1/admin/career-setups/${fixture.id}/review`)).body.data.ready).toBe(true);
+    expect((await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: false })).status).toBe(422);
+    const published = await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: true });
+    expect(published.status, JSON.stringify(published.body)).toBe(200);
+    const repeated = await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: true });
+    expect(repeated.body.data).toEqual(published.body.data);
+    const blueprint = await prisma.assessmentBlueprint.findUniqueOrThrow({ where: { id: published.body.data.blueprintId }, include: { framework: true, scenarios: { include: { scenario: true } } } });
+    expect(blueprint.active && blueprint.onDemandEnabled && blueprint.framework.approved && blueprint.scenarios[0]!.scenario.approved).toBe(true);
+    expect(blueprint.onDemandCapacity).toBe(2);
+    expect(await prisma.auditLog.count({ where: { resourceId: fixture.id, action: 'career_setup.published' } })).toBe(1);
+    const applicant = await readyApplicant(false);
+    expect((await applicant.a.get(`/api/v1/admin/career-setups/${fixture.id}`)).status).toBe(403);
+    expect((await applicant.a.get(`/api/v1/careers/${published.body.data.careerId}`)).status).toBe(200);
+    const target = await post(applicant.a, '/assessments/targets', { jobRoleId: published.body.data.careerId, industryIds: [fixture.industry.id], companyIds: [], qualificationIds: [] });
+    expect(target.status).toBe(201);
+    expect((await post(applicant.a, `/assessments/targets/${target.body.data.id}/prepare`, { blueprintId: blueprint.id })).status).toBe(200);
+  });
+  it('career setup enforces MFA, separate step permissions, private criteria and optimistic draft versions', async () => {
+    const a = await adminSession(), fixture = await setupFixture(a);
+    const stale = await a.put(`/api/v1/admin/career-setups/${fixture.id}`).set('X-CSRF-Token', await csrf(a)).send({ version: 0, section: 'career', value: fixture.data.career, step: 0 });
+    expect(stale.status).toBe(409);
+    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'ADMIN' } });
+    const permission = await prisma.permission.findUniqueOrThrow({ where: { name: 'assessments.manage' } });
+    await prisma.rolePermission.delete({ where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } } });
+    try {
+      const read = await a.get(`/api/v1/admin/career-setups/${fixture.id}`);
+      expect(read.status).toBe(200); expect(read.body.data.data.scenarios).toBeUndefined();
+      expect((await a.put(`/api/v1/admin/career-setups/${fixture.id}`).set('X-CSRF-Token', await csrf(a)).send({ version: fixture.version, section: 'scenarios', value: fixture.data.scenarios, step: 3 })).status).toBe(403);
+      expect((await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: true })).status).toBe(403);
+    } finally { await prisma.rolePermission.create({ data: { roleId: role.id, permissionId: permission.id } }); }
+    const noMfa = await adminSession(false);
+    expect((await noMfa.get(`/api/v1/admin/career-setups/${fixture.id}`)).body.error.code).toBe('MFA_REQUIRED');
+  });
+  it('invalid scoring, missing scenario coverage and unsafe delivery block publication without exposing partial content', async () => {
+    const a = await adminSession(), fixture = await setupFixture(a);
+    const data = structuredClone(fixture.data); data.skills.rows[0]!.weight = '90'; data.scenarios.rows[0]!.competencyKeys = []; data.availability.requiresEquipment = true;
+    await prisma.careerSetupDraft.update({ where: { id: fixture.id }, data: { data } });
+    const review = await a.get(`/api/v1/admin/career-setups/${fixture.id}/review`);
+    expect(review.body.data.ready).toBe(false);
+    expect(review.body.data.issues.map((i: { step: number }) => i.step)).toEqual(expect.arrayContaining([1, 3, 4]));
+    expect((await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: true })).status).toBe(422);
+    expect(await prisma.jobRole.count({ where: { title: fixture.data.career.title } })).toBe(0);
+    expect(await prisma.competency.count({ where: { id: fixture.skill } })).toBe(0);
+    expect(await prisma.assessmentScenario.count({ where: { id: fixture.scenario } })).toBe(0);
+  });
+  it('scheduled wizard publication reuses approved content and generates bookable slots with the configured policies', async () => {
+    const a = await adminSession(), fixture = await setupFixture(a, 'scheduled');
+    const competency = await prisma.competency.create({ data: { code: `REUSE_${++sequence}`, name: 'Reusable diagnostic competency', description: 'Safe engineering reasoning from a reusable definition.' } });
+    const scenario = await prisma.assessmentScenario.create({ data: { code: `REUSE_SCENARIO_${sequence}`, version: 1, title: 'Reusable approved question', prompt: 'Explain how to diagnose a PLC interlock fault safely.', evaluationCriteria: 'Check isolation, observations, systematic logic tracing and safe recovery.', competencyIds: [competency.id], approved: true } });
+    const data = { ...fixture.data, skills: { ...fixture.data.skills, rows: fixture.data.skills.rows.map(r => ({ ...r, competencyId: competency.id })) }, scenarios: { rows: [{ ...fixture.data.scenarios.rows[0]!, scenarioId: scenario.id }] } };
+    await prisma.careerSetupDraft.update({ where: { id: fixture.id }, data: { data } });
+    const published = await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: true });
+    expect(published.status, JSON.stringify(published.body)).toBe(200);
+    const availability = await prisma.assessmentAvailability.findFirstOrThrow({ where: { blueprintId: published.body.data.blueprintId }, include: { slots: true } });
+    expect(availability.slots.length).toBe(6); expect(availability.capacity).toBe(2); expect(availability.minNoticeMinutes).toBe(60);
+    expect(await prisma.assessmentScenario.count({ where: { id: fixture.scenario } })).toBe(0);
+    const link = await prisma.blueprintScenario.findFirstOrThrow({ where: { blueprintId: published.body.data.blueprintId } }); expect(link.scenarioId).toBe(scenario.id);
+  });
   it('paginates all owned documents and filters eligible qualifications beyond the first 100 records', async () => {
     const p = await applicant();
     const other = await applicant();

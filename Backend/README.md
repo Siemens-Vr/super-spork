@@ -150,3 +150,7 @@ The trainer onboarding milestone adds admin-issued invitations, shared sign-in r
 Apply `npm run db:generate` and `npm run db:migrate`, configure `TRAINER_URL` and allow the trainer origin in `CORS_ORIGINS`, then keep the API and worker running. From Frontend, run `npm run dev:trainer` (port 3003) and `npm run dev:admin` (port 3002). MFA-verified admins use **Trainer invitations** and **Trainers**. The migration installs the new role/permissions for existing administrator roles; seed also maintains them.
 
 See [trainer workflow, API and deployment guide](docs/trainers.md). Course delivery, cohorts, learner assignments and attendance are future milestones.
+
+## Guided career publication
+
+The admin Create career wizard saves private, versioned drafts in `CareerSetupDraft` and publishes all required content and capacity atomically. Apply migration `20261119000000_career_setup_drafts`, regenerate Prisma, rebuild and restart the API. Step authoring follows `careers.manage` and `assessments.manage`; final publication requires both permissions and recent MFA. Private scenario criteria are omitted from draft reads without assessment management access. Failed or repeated publication never creates a duplicate partial career. See [admin setup guide](../Frontend/docs/admin-content.md) and the OpenAPI career-setups endpoints for the workflow and payloads.

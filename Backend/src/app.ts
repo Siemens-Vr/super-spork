@@ -1,3 +1,4 @@
+import { careerSetupRouter } from './routes/career-setup.routes.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -61,6 +62,7 @@ export function createApp() {
       allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'Idempotency-Key'],
     }),
   );
+  app.use('/api/v1/admin/career-setups', express.json({ limit: '3mb' }));
   app.use(express.json({ limit: '64kb' }));
   app.get('/health/live', (_req, res) => res.json({ data: { status: 'ok' } }));
   app.get('/health/ready', async (req, res) => {
@@ -137,6 +139,7 @@ export function createApp() {
   app.use('/api/v1/assessments', assessmentRouter);
   app.use('/api/v1/trainers', trainerRouter);
   app.use('/api/v1/admin', trainerAdminRouter);
+  app.use('/api/v1/admin', careerSetupRouter);
   app.use('/api/v1/admin', adminRouter);
   app.use('/api/v1/admin', assessmentInteractionAdminRouter);
   app.use('/api/v1/assessment-sessions', assessmentSessionRouter);

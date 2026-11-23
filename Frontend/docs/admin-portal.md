@@ -27,6 +27,7 @@ An authorized operator provisions administrators through the existing backend bo
 | Preview and download | GET `/admin/documents/:id/download` with session cookies; CLEAN files only; object URLs revoked on close, navigation and auth changes |
 | Verification decision | POST `/admin/documents/:id/reviews` with outcome, method, reason and optional internal notes/evidence reference |
 | Administrator evidence | POST `/admin/documents/:id/evidence` with note and optional reference |
+| Career content | Career and competency editing, versioned scoring frameworks, assessment blueprints, scenario authoring/approval and ordered assignment; see [Career and assessment content](admin-content.md) |
 | My account | Identity from `/auth/me`, sign-out and an explanation of the MFA session requirement |
 
 All paths above are under `/api/v1`. The shared API transport sends credentialed requests with CSRF headers on writes. The new `envelope` response mode retains `meta` for admin pagination; existing applicant callers still receive `body.data` as before.

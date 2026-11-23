@@ -256,6 +256,8 @@ export type UserWhereInput = {
   sessionVersion?: Prisma.IntFilter<"User"> | number
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftListRelationFilter
+  careerSetupsUpdated?: Prisma.CareerSetupDraftListRelationFilter
   trainerProfile?: Prisma.XOR<Prisma.TrainerProfileNullableScalarRelationFilter, Prisma.TrainerProfileWhereInput> | null
   trainerInvitationsSent?: Prisma.TrainerInvitationListRelationFilter
   trainerInvitationsAccepted?: Prisma.TrainerInvitationListRelationFilter
@@ -287,6 +289,8 @@ export type UserOrderByWithRelationInput = {
   sessionVersion?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  careerSetupsCreated?: Prisma.CareerSetupDraftOrderByRelationAggregateInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftOrderByRelationAggregateInput
   trainerProfile?: Prisma.TrainerProfileOrderByWithRelationInput
   trainerInvitationsSent?: Prisma.TrainerInvitationOrderByRelationAggregateInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationOrderByRelationAggregateInput
@@ -321,6 +325,8 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   sessionVersion?: Prisma.IntFilter<"User"> | number
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftListRelationFilter
+  careerSetupsUpdated?: Prisma.CareerSetupDraftListRelationFilter
   trainerProfile?: Prisma.XOR<Prisma.TrainerProfileNullableScalarRelationFilter, Prisma.TrainerProfileWhereInput> | null
   trainerInvitationsSent?: Prisma.TrainerInvitationListRelationFilter
   trainerInvitationsAccepted?: Prisma.TrainerInvitationListRelationFilter
@@ -386,6 +392,8 @@ export type UserCreateInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -417,6 +425,8 @@ export type UserUncheckedCreateInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -448,6 +458,8 @@ export type UserUpdateInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -479,6 +491,8 @@ export type UserUncheckedUpdateInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -883,6 +897,34 @@ export type UserUpdateOneRequiredWithoutTrainerReviewsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutTrainerReviewsInput, Prisma.UserUpdateWithoutTrainerReviewsInput>, Prisma.UserUncheckedUpdateWithoutTrainerReviewsInput>
 }
 
+export type UserCreateNestedOneWithoutCareerSetupsCreatedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutCareerSetupsCreatedInput, Prisma.UserUncheckedCreateWithoutCareerSetupsCreatedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutCareerSetupsCreatedInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserCreateNestedOneWithoutCareerSetupsUpdatedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutCareerSetupsUpdatedInput, Prisma.UserUncheckedCreateWithoutCareerSetupsUpdatedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutCareerSetupsUpdatedInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutCareerSetupsCreatedNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutCareerSetupsCreatedInput, Prisma.UserUncheckedCreateWithoutCareerSetupsCreatedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutCareerSetupsCreatedInput
+  upsert?: Prisma.UserUpsertWithoutCareerSetupsCreatedInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutCareerSetupsCreatedInput, Prisma.UserUpdateWithoutCareerSetupsCreatedInput>, Prisma.UserUncheckedUpdateWithoutCareerSetupsCreatedInput>
+}
+
+export type UserUpdateOneRequiredWithoutCareerSetupsUpdatedNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutCareerSetupsUpdatedInput, Prisma.UserUncheckedCreateWithoutCareerSetupsUpdatedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutCareerSetupsUpdatedInput
+  upsert?: Prisma.UserUpsertWithoutCareerSetupsUpdatedInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutCareerSetupsUpdatedInput, Prisma.UserUpdateWithoutCareerSetupsUpdatedInput>, Prisma.UserUncheckedUpdateWithoutCareerSetupsUpdatedInput>
+}
+
 export type UserCreateWithoutRolesInput = {
   id?: string
   email: string
@@ -894,6 +936,8 @@ export type UserCreateWithoutRolesInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -924,6 +968,8 @@ export type UserUncheckedCreateWithoutRolesInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -970,6 +1016,8 @@ export type UserUpdateWithoutRolesInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -1000,6 +1048,8 @@ export type UserUncheckedUpdateWithoutRolesInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -1030,6 +1080,8 @@ export type UserCreateWithoutProfileInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -1060,6 +1112,8 @@ export type UserUncheckedCreateWithoutProfileInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -1106,6 +1160,8 @@ export type UserUpdateWithoutProfileInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -1136,6 +1192,8 @@ export type UserUncheckedUpdateWithoutProfileInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -1166,6 +1224,8 @@ export type UserCreateWithoutIdentitiesInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -1196,6 +1256,8 @@ export type UserUncheckedCreateWithoutIdentitiesInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -1242,6 +1304,8 @@ export type UserUpdateWithoutIdentitiesInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -1272,6 +1336,8 @@ export type UserUncheckedUpdateWithoutIdentitiesInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -1302,6 +1368,8 @@ export type UserCreateWithoutSessionsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -1332,6 +1400,8 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -1378,6 +1448,8 @@ export type UserUpdateWithoutSessionsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -1408,6 +1480,8 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -1438,6 +1512,8 @@ export type UserCreateWithoutChallengesInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -1468,6 +1544,8 @@ export type UserUncheckedCreateWithoutChallengesInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -1514,6 +1592,8 @@ export type UserUpdateWithoutChallengesInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -1544,6 +1624,8 @@ export type UserUncheckedUpdateWithoutChallengesInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -1574,6 +1656,8 @@ export type UserCreateWithoutMfaInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -1604,6 +1688,8 @@ export type UserUncheckedCreateWithoutMfaInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -1650,6 +1736,8 @@ export type UserUpdateWithoutMfaInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -1680,6 +1768,8 @@ export type UserUncheckedUpdateWithoutMfaInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -1710,6 +1800,8 @@ export type UserCreateWithoutAuditsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -1740,6 +1832,8 @@ export type UserUncheckedCreateWithoutAuditsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -1786,6 +1880,8 @@ export type UserUpdateWithoutAuditsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -1816,6 +1912,8 @@ export type UserUncheckedUpdateWithoutAuditsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -1846,6 +1944,8 @@ export type UserCreateWithoutDocumentsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -1876,6 +1976,8 @@ export type UserUncheckedCreateWithoutDocumentsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -1922,6 +2024,8 @@ export type UserUpdateWithoutDocumentsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -1952,6 +2056,8 @@ export type UserUncheckedUpdateWithoutDocumentsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -1982,6 +2088,8 @@ export type UserCreateWithoutReviewsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -2012,6 +2120,8 @@ export type UserUncheckedCreateWithoutReviewsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -2058,6 +2168,8 @@ export type UserUpdateWithoutReviewsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -2088,6 +2200,8 @@ export type UserUncheckedUpdateWithoutReviewsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -2118,6 +2232,8 @@ export type UserCreateWithoutEvidenceInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -2148,6 +2264,8 @@ export type UserUncheckedCreateWithoutEvidenceInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -2194,6 +2312,8 @@ export type UserUpdateWithoutEvidenceInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -2224,6 +2344,8 @@ export type UserUncheckedUpdateWithoutEvidenceInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -2254,6 +2376,8 @@ export type UserCreateWithoutSuggestionsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -2284,6 +2408,8 @@ export type UserUncheckedCreateWithoutSuggestionsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -2330,6 +2456,8 @@ export type UserUpdateWithoutSuggestionsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -2360,6 +2488,8 @@ export type UserUncheckedUpdateWithoutSuggestionsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -2390,6 +2520,8 @@ export type UserCreateWithoutBookingsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -2420,6 +2552,8 @@ export type UserUncheckedCreateWithoutBookingsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -2466,6 +2600,8 @@ export type UserUpdateWithoutBookingsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -2496,6 +2632,8 @@ export type UserUncheckedUpdateWithoutBookingsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -2526,6 +2664,8 @@ export type UserCreateWithoutAssessmentTargetsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -2556,6 +2696,8 @@ export type UserUncheckedCreateWithoutAssessmentTargetsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -2602,6 +2744,8 @@ export type UserUpdateWithoutAssessmentTargetsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -2632,6 +2776,8 @@ export type UserUncheckedUpdateWithoutAssessmentTargetsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -2662,6 +2808,8 @@ export type UserCreateWithoutAssessedAttemptsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -2692,6 +2840,8 @@ export type UserUncheckedCreateWithoutAssessedAttemptsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -2738,6 +2888,8 @@ export type UserUpdateWithoutAssessedAttemptsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -2768,6 +2920,8 @@ export type UserUncheckedUpdateWithoutAssessedAttemptsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
@@ -2798,6 +2952,8 @@ export type UserCreateWithoutTrainerInvitationsSentInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
   trainerReviews?: Prisma.TrainerReviewCreateNestedManyWithoutReviewerInput
@@ -2828,6 +2984,8 @@ export type UserUncheckedCreateWithoutTrainerInvitationsSentInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
   trainerReviews?: Prisma.TrainerReviewUncheckedCreateNestedManyWithoutReviewerInput
@@ -2863,6 +3021,8 @@ export type UserCreateWithoutTrainerInvitationsAcceptedInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerReviews?: Prisma.TrainerReviewCreateNestedManyWithoutReviewerInput
@@ -2893,6 +3053,8 @@ export type UserUncheckedCreateWithoutTrainerInvitationsAcceptedInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerReviews?: Prisma.TrainerReviewUncheckedCreateNestedManyWithoutReviewerInput
@@ -2939,6 +3101,8 @@ export type UserUpdateWithoutTrainerInvitationsSentInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
   trainerReviews?: Prisma.TrainerReviewUpdateManyWithoutReviewerNestedInput
@@ -2969,6 +3133,8 @@ export type UserUncheckedUpdateWithoutTrainerInvitationsSentInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
   trainerReviews?: Prisma.TrainerReviewUncheckedUpdateManyWithoutReviewerNestedInput
@@ -3010,6 +3176,8 @@ export type UserUpdateWithoutTrainerInvitationsAcceptedInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerReviews?: Prisma.TrainerReviewUpdateManyWithoutReviewerNestedInput
@@ -3040,6 +3208,8 @@ export type UserUncheckedUpdateWithoutTrainerInvitationsAcceptedInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerReviews?: Prisma.TrainerReviewUncheckedUpdateManyWithoutReviewerNestedInput
@@ -3070,6 +3240,8 @@ export type UserCreateWithoutTrainerProfileInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
   trainerReviews?: Prisma.TrainerReviewCreateNestedManyWithoutReviewerInput
@@ -3100,6 +3272,8 @@ export type UserUncheckedCreateWithoutTrainerProfileInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
   trainerReviews?: Prisma.TrainerReviewUncheckedCreateNestedManyWithoutReviewerInput
@@ -3146,6 +3320,8 @@ export type UserUpdateWithoutTrainerProfileInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
   trainerReviews?: Prisma.TrainerReviewUpdateManyWithoutReviewerNestedInput
@@ -3176,6 +3352,8 @@ export type UserUncheckedUpdateWithoutTrainerProfileInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
   trainerReviews?: Prisma.TrainerReviewUncheckedUpdateManyWithoutReviewerNestedInput
@@ -3206,6 +3384,8 @@ export type UserCreateWithoutTrainerReviewsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
@@ -3236,6 +3416,8 @@ export type UserUncheckedCreateWithoutTrainerReviewsInput = {
   sessionVersion?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
   trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
@@ -3282,6 +3464,8 @@ export type UserUpdateWithoutTrainerReviewsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
@@ -3312,9 +3496,299 @@ export type UserUncheckedUpdateWithoutTrainerReviewsInput = {
   sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
   trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
   trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
   trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
+  profile?: Prisma.ApplicantProfileUncheckedUpdateOneWithoutUserNestedInput
+  roles?: Prisma.UserRoleUncheckedUpdateManyWithoutUserNestedInput
+  identities?: Prisma.AuthIdentityUncheckedUpdateManyWithoutUserNestedInput
+  challenges?: Prisma.AuthChallengeUncheckedUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  mfa?: Prisma.AdminMfaCredentialUncheckedUpdateOneWithoutUserNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutApplicantNestedInput
+  bookings?: Prisma.AssessmentBookingUncheckedUpdateManyWithoutApplicantNestedInput
+  reviews?: Prisma.DocumentVerificationUncheckedUpdateManyWithoutReviewerNestedInput
+  evidence?: Prisma.VerificationEvidenceUncheckedUpdateManyWithoutAuthorNestedInput
+  audits?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
+  suggestions?: Prisma.CompanySuggestionUncheckedUpdateManyWithoutApplicantNestedInput
+  assessmentTargets?: Prisma.AssessmentTargetUncheckedUpdateManyWithoutApplicantNestedInput
+  assessedAttempts?: Prisma.AssessmentAttemptUncheckedUpdateManyWithoutAssessorNestedInput
+}
+
+export type UserCreateWithoutCareerSetupsCreatedInput = {
+  id?: string
+  email: string
+  legalName: string
+  phone?: string | null
+  passwordHash?: string | null
+  emailVerifiedAt?: Date | string | null
+  status?: $Enums.AccountStatus
+  sessionVersion?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  careerSetupsUpdated?: Prisma.CareerSetupDraftCreateNestedManyWithoutUpdatedByInput
+  trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
+  trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
+  trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
+  trainerReviews?: Prisma.TrainerReviewCreateNestedManyWithoutReviewerInput
+  profile?: Prisma.ApplicantProfileCreateNestedOneWithoutUserInput
+  roles?: Prisma.UserRoleCreateNestedManyWithoutUserInput
+  identities?: Prisma.AuthIdentityCreateNestedManyWithoutUserInput
+  challenges?: Prisma.AuthChallengeCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  mfa?: Prisma.AdminMfaCredentialCreateNestedOneWithoutUserInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutApplicantInput
+  bookings?: Prisma.AssessmentBookingCreateNestedManyWithoutApplicantInput
+  reviews?: Prisma.DocumentVerificationCreateNestedManyWithoutReviewerInput
+  evidence?: Prisma.VerificationEvidenceCreateNestedManyWithoutAuthorInput
+  audits?: Prisma.AuditLogCreateNestedManyWithoutActorInput
+  suggestions?: Prisma.CompanySuggestionCreateNestedManyWithoutApplicantInput
+  assessmentTargets?: Prisma.AssessmentTargetCreateNestedManyWithoutApplicantInput
+  assessedAttempts?: Prisma.AssessmentAttemptCreateNestedManyWithoutAssessorInput
+}
+
+export type UserUncheckedCreateWithoutCareerSetupsCreatedInput = {
+  id?: string
+  email: string
+  legalName: string
+  phone?: string | null
+  passwordHash?: string | null
+  emailVerifiedAt?: Date | string | null
+  status?: $Enums.AccountStatus
+  sessionVersion?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutUpdatedByInput
+  trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
+  trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
+  trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
+  trainerReviews?: Prisma.TrainerReviewUncheckedCreateNestedManyWithoutReviewerInput
+  profile?: Prisma.ApplicantProfileUncheckedCreateNestedOneWithoutUserInput
+  roles?: Prisma.UserRoleUncheckedCreateNestedManyWithoutUserInput
+  identities?: Prisma.AuthIdentityUncheckedCreateNestedManyWithoutUserInput
+  challenges?: Prisma.AuthChallengeUncheckedCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  mfa?: Prisma.AdminMfaCredentialUncheckedCreateNestedOneWithoutUserInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutApplicantInput
+  bookings?: Prisma.AssessmentBookingUncheckedCreateNestedManyWithoutApplicantInput
+  reviews?: Prisma.DocumentVerificationUncheckedCreateNestedManyWithoutReviewerInput
+  evidence?: Prisma.VerificationEvidenceUncheckedCreateNestedManyWithoutAuthorInput
+  audits?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
+  suggestions?: Prisma.CompanySuggestionUncheckedCreateNestedManyWithoutApplicantInput
+  assessmentTargets?: Prisma.AssessmentTargetUncheckedCreateNestedManyWithoutApplicantInput
+  assessedAttempts?: Prisma.AssessmentAttemptUncheckedCreateNestedManyWithoutAssessorInput
+}
+
+export type UserCreateOrConnectWithoutCareerSetupsCreatedInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutCareerSetupsCreatedInput, Prisma.UserUncheckedCreateWithoutCareerSetupsCreatedInput>
+}
+
+export type UserCreateWithoutCareerSetupsUpdatedInput = {
+  id?: string
+  email: string
+  legalName: string
+  phone?: string | null
+  passwordHash?: string | null
+  emailVerifiedAt?: Date | string | null
+  status?: $Enums.AccountStatus
+  sessionVersion?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftCreateNestedManyWithoutCreatedByInput
+  trainerProfile?: Prisma.TrainerProfileCreateNestedOneWithoutUserInput
+  trainerInvitationsSent?: Prisma.TrainerInvitationCreateNestedManyWithoutInvitedByInput
+  trainerInvitationsAccepted?: Prisma.TrainerInvitationCreateNestedManyWithoutAcceptedByInput
+  trainerReviews?: Prisma.TrainerReviewCreateNestedManyWithoutReviewerInput
+  profile?: Prisma.ApplicantProfileCreateNestedOneWithoutUserInput
+  roles?: Prisma.UserRoleCreateNestedManyWithoutUserInput
+  identities?: Prisma.AuthIdentityCreateNestedManyWithoutUserInput
+  challenges?: Prisma.AuthChallengeCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  mfa?: Prisma.AdminMfaCredentialCreateNestedOneWithoutUserInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutApplicantInput
+  bookings?: Prisma.AssessmentBookingCreateNestedManyWithoutApplicantInput
+  reviews?: Prisma.DocumentVerificationCreateNestedManyWithoutReviewerInput
+  evidence?: Prisma.VerificationEvidenceCreateNestedManyWithoutAuthorInput
+  audits?: Prisma.AuditLogCreateNestedManyWithoutActorInput
+  suggestions?: Prisma.CompanySuggestionCreateNestedManyWithoutApplicantInput
+  assessmentTargets?: Prisma.AssessmentTargetCreateNestedManyWithoutApplicantInput
+  assessedAttempts?: Prisma.AssessmentAttemptCreateNestedManyWithoutAssessorInput
+}
+
+export type UserUncheckedCreateWithoutCareerSetupsUpdatedInput = {
+  id?: string
+  email: string
+  legalName: string
+  phone?: string | null
+  passwordHash?: string | null
+  emailVerifiedAt?: Date | string | null
+  status?: $Enums.AccountStatus
+  sessionVersion?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedCreateNestedManyWithoutCreatedByInput
+  trainerProfile?: Prisma.TrainerProfileUncheckedCreateNestedOneWithoutUserInput
+  trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutInvitedByInput
+  trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedCreateNestedManyWithoutAcceptedByInput
+  trainerReviews?: Prisma.TrainerReviewUncheckedCreateNestedManyWithoutReviewerInput
+  profile?: Prisma.ApplicantProfileUncheckedCreateNestedOneWithoutUserInput
+  roles?: Prisma.UserRoleUncheckedCreateNestedManyWithoutUserInput
+  identities?: Prisma.AuthIdentityUncheckedCreateNestedManyWithoutUserInput
+  challenges?: Prisma.AuthChallengeUncheckedCreateNestedManyWithoutUserInput
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  mfa?: Prisma.AdminMfaCredentialUncheckedCreateNestedOneWithoutUserInput
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutApplicantInput
+  bookings?: Prisma.AssessmentBookingUncheckedCreateNestedManyWithoutApplicantInput
+  reviews?: Prisma.DocumentVerificationUncheckedCreateNestedManyWithoutReviewerInput
+  evidence?: Prisma.VerificationEvidenceUncheckedCreateNestedManyWithoutAuthorInput
+  audits?: Prisma.AuditLogUncheckedCreateNestedManyWithoutActorInput
+  suggestions?: Prisma.CompanySuggestionUncheckedCreateNestedManyWithoutApplicantInput
+  assessmentTargets?: Prisma.AssessmentTargetUncheckedCreateNestedManyWithoutApplicantInput
+  assessedAttempts?: Prisma.AssessmentAttemptUncheckedCreateNestedManyWithoutAssessorInput
+}
+
+export type UserCreateOrConnectWithoutCareerSetupsUpdatedInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutCareerSetupsUpdatedInput, Prisma.UserUncheckedCreateWithoutCareerSetupsUpdatedInput>
+}
+
+export type UserUpsertWithoutCareerSetupsCreatedInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutCareerSetupsCreatedInput, Prisma.UserUncheckedUpdateWithoutCareerSetupsCreatedInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutCareerSetupsCreatedInput, Prisma.UserUncheckedCreateWithoutCareerSetupsCreatedInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutCareerSetupsCreatedInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutCareerSetupsCreatedInput, Prisma.UserUncheckedUpdateWithoutCareerSetupsCreatedInput>
+}
+
+export type UserUpdateWithoutCareerSetupsCreatedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  legalName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUpdateManyWithoutUpdatedByNestedInput
+  trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
+  trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
+  trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
+  trainerReviews?: Prisma.TrainerReviewUpdateManyWithoutReviewerNestedInput
+  profile?: Prisma.ApplicantProfileUpdateOneWithoutUserNestedInput
+  roles?: Prisma.UserRoleUpdateManyWithoutUserNestedInput
+  identities?: Prisma.AuthIdentityUpdateManyWithoutUserNestedInput
+  challenges?: Prisma.AuthChallengeUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  mfa?: Prisma.AdminMfaCredentialUpdateOneWithoutUserNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutApplicantNestedInput
+  bookings?: Prisma.AssessmentBookingUpdateManyWithoutApplicantNestedInput
+  reviews?: Prisma.DocumentVerificationUpdateManyWithoutReviewerNestedInput
+  evidence?: Prisma.VerificationEvidenceUpdateManyWithoutAuthorNestedInput
+  audits?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
+  suggestions?: Prisma.CompanySuggestionUpdateManyWithoutApplicantNestedInput
+  assessmentTargets?: Prisma.AssessmentTargetUpdateManyWithoutApplicantNestedInput
+  assessedAttempts?: Prisma.AssessmentAttemptUpdateManyWithoutAssessorNestedInput
+}
+
+export type UserUncheckedUpdateWithoutCareerSetupsCreatedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  legalName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsUpdated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutUpdatedByNestedInput
+  trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
+  trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
+  trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
+  trainerReviews?: Prisma.TrainerReviewUncheckedUpdateManyWithoutReviewerNestedInput
+  profile?: Prisma.ApplicantProfileUncheckedUpdateOneWithoutUserNestedInput
+  roles?: Prisma.UserRoleUncheckedUpdateManyWithoutUserNestedInput
+  identities?: Prisma.AuthIdentityUncheckedUpdateManyWithoutUserNestedInput
+  challenges?: Prisma.AuthChallengeUncheckedUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  mfa?: Prisma.AdminMfaCredentialUncheckedUpdateOneWithoutUserNestedInput
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutApplicantNestedInput
+  bookings?: Prisma.AssessmentBookingUncheckedUpdateManyWithoutApplicantNestedInput
+  reviews?: Prisma.DocumentVerificationUncheckedUpdateManyWithoutReviewerNestedInput
+  evidence?: Prisma.VerificationEvidenceUncheckedUpdateManyWithoutAuthorNestedInput
+  audits?: Prisma.AuditLogUncheckedUpdateManyWithoutActorNestedInput
+  suggestions?: Prisma.CompanySuggestionUncheckedUpdateManyWithoutApplicantNestedInput
+  assessmentTargets?: Prisma.AssessmentTargetUncheckedUpdateManyWithoutApplicantNestedInput
+  assessedAttempts?: Prisma.AssessmentAttemptUncheckedUpdateManyWithoutAssessorNestedInput
+}
+
+export type UserUpsertWithoutCareerSetupsUpdatedInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutCareerSetupsUpdatedInput, Prisma.UserUncheckedUpdateWithoutCareerSetupsUpdatedInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutCareerSetupsUpdatedInput, Prisma.UserUncheckedCreateWithoutCareerSetupsUpdatedInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutCareerSetupsUpdatedInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutCareerSetupsUpdatedInput, Prisma.UserUncheckedUpdateWithoutCareerSetupsUpdatedInput>
+}
+
+export type UserUpdateWithoutCareerSetupsUpdatedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  legalName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUpdateManyWithoutCreatedByNestedInput
+  trainerProfile?: Prisma.TrainerProfileUpdateOneWithoutUserNestedInput
+  trainerInvitationsSent?: Prisma.TrainerInvitationUpdateManyWithoutInvitedByNestedInput
+  trainerInvitationsAccepted?: Prisma.TrainerInvitationUpdateManyWithoutAcceptedByNestedInput
+  trainerReviews?: Prisma.TrainerReviewUpdateManyWithoutReviewerNestedInput
+  profile?: Prisma.ApplicantProfileUpdateOneWithoutUserNestedInput
+  roles?: Prisma.UserRoleUpdateManyWithoutUserNestedInput
+  identities?: Prisma.AuthIdentityUpdateManyWithoutUserNestedInput
+  challenges?: Prisma.AuthChallengeUpdateManyWithoutUserNestedInput
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  mfa?: Prisma.AdminMfaCredentialUpdateOneWithoutUserNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutApplicantNestedInput
+  bookings?: Prisma.AssessmentBookingUpdateManyWithoutApplicantNestedInput
+  reviews?: Prisma.DocumentVerificationUpdateManyWithoutReviewerNestedInput
+  evidence?: Prisma.VerificationEvidenceUpdateManyWithoutAuthorNestedInput
+  audits?: Prisma.AuditLogUpdateManyWithoutActorNestedInput
+  suggestions?: Prisma.CompanySuggestionUpdateManyWithoutApplicantNestedInput
+  assessmentTargets?: Prisma.AssessmentTargetUpdateManyWithoutApplicantNestedInput
+  assessedAttempts?: Prisma.AssessmentAttemptUpdateManyWithoutAssessorNestedInput
+}
+
+export type UserUncheckedUpdateWithoutCareerSetupsUpdatedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  legalName?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailVerifiedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  sessionVersion?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  careerSetupsCreated?: Prisma.CareerSetupDraftUncheckedUpdateManyWithoutCreatedByNestedInput
+  trainerProfile?: Prisma.TrainerProfileUncheckedUpdateOneWithoutUserNestedInput
+  trainerInvitationsSent?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutInvitedByNestedInput
+  trainerInvitationsAccepted?: Prisma.TrainerInvitationUncheckedUpdateManyWithoutAcceptedByNestedInput
+  trainerReviews?: Prisma.TrainerReviewUncheckedUpdateManyWithoutReviewerNestedInput
   profile?: Prisma.ApplicantProfileUncheckedUpdateOneWithoutUserNestedInput
   roles?: Prisma.UserRoleUncheckedUpdateManyWithoutUserNestedInput
   identities?: Prisma.AuthIdentityUncheckedUpdateManyWithoutUserNestedInput
@@ -3337,6 +3811,8 @@ export type UserUncheckedUpdateWithoutTrainerReviewsInput = {
  */
 
 export type UserCountOutputType = {
+  careerSetupsCreated: number
+  careerSetupsUpdated: number
   trainerInvitationsSent: number
   trainerInvitationsAccepted: number
   trainerReviews: number
@@ -3355,6 +3831,8 @@ export type UserCountOutputType = {
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  careerSetupsCreated?: boolean | UserCountOutputTypeCountCareerSetupsCreatedArgs
+  careerSetupsUpdated?: boolean | UserCountOutputTypeCountCareerSetupsUpdatedArgs
   trainerInvitationsSent?: boolean | UserCountOutputTypeCountTrainerInvitationsSentArgs
   trainerInvitationsAccepted?: boolean | UserCountOutputTypeCountTrainerInvitationsAcceptedArgs
   trainerReviews?: boolean | UserCountOutputTypeCountTrainerReviewsArgs
@@ -3380,6 +3858,20 @@ export type UserCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensi
    * Select specific fields to fetch from the UserCountOutputType
    */
   select?: Prisma.UserCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountCareerSetupsCreatedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CareerSetupDraftWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountCareerSetupsUpdatedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CareerSetupDraftWhereInput
 }
 
 /**
@@ -3499,6 +3991,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   sessionVersion?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  careerSetupsCreated?: boolean | Prisma.User$careerSetupsCreatedArgs<ExtArgs>
+  careerSetupsUpdated?: boolean | Prisma.User$careerSetupsUpdatedArgs<ExtArgs>
   trainerProfile?: boolean | Prisma.User$trainerProfileArgs<ExtArgs>
   trainerInvitationsSent?: boolean | Prisma.User$trainerInvitationsSentArgs<ExtArgs>
   trainerInvitationsAccepted?: boolean | Prisma.User$trainerInvitationsAcceptedArgs<ExtArgs>
@@ -3561,6 +4055,8 @@ export type UserSelectScalar = {
 
 export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "legalName" | "phone" | "passwordHash" | "emailVerifiedAt" | "status" | "sessionVersion" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  careerSetupsCreated?: boolean | Prisma.User$careerSetupsCreatedArgs<ExtArgs>
+  careerSetupsUpdated?: boolean | Prisma.User$careerSetupsUpdatedArgs<ExtArgs>
   trainerProfile?: boolean | Prisma.User$trainerProfileArgs<ExtArgs>
   trainerInvitationsSent?: boolean | Prisma.User$trainerInvitationsSentArgs<ExtArgs>
   trainerInvitationsAccepted?: boolean | Prisma.User$trainerInvitationsAcceptedArgs<ExtArgs>
@@ -3587,6 +4083,8 @@ export type UserIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
 export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "User"
   objects: {
+    careerSetupsCreated: Prisma.$CareerSetupDraftPayload<ExtArgs>[]
+    careerSetupsUpdated: Prisma.$CareerSetupDraftPayload<ExtArgs>[]
     trainerProfile: Prisma.$TrainerProfilePayload<ExtArgs> | null
     trainerInvitationsSent: Prisma.$TrainerInvitationPayload<ExtArgs>[]
     trainerInvitationsAccepted: Prisma.$TrainerInvitationPayload<ExtArgs>[]
@@ -4011,6 +4509,8 @@ readonly fields: UserFieldRefs;
  */
 export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  careerSetupsCreated<T extends Prisma.User$careerSetupsCreatedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$careerSetupsCreatedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CareerSetupDraftPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  careerSetupsUpdated<T extends Prisma.User$careerSetupsUpdatedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$careerSetupsUpdatedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CareerSetupDraftPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   trainerProfile<T extends Prisma.User$trainerProfileArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$trainerProfileArgs<ExtArgs>>): Prisma.Prisma__TrainerProfileClient<runtime.Types.Result.GetResult<Prisma.$TrainerProfilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   trainerInvitationsSent<T extends Prisma.User$trainerInvitationsSentArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$trainerInvitationsSentArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TrainerInvitationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   trainerInvitationsAccepted<T extends Prisma.User$trainerInvitationsAcceptedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$trainerInvitationsAcceptedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TrainerInvitationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -4458,6 +4958,54 @@ export type UserDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Internal
    * Limit how many Users to delete.
    */
   limit?: number
+}
+
+/**
+ * User.careerSetupsCreated
+ */
+export type User$careerSetupsCreatedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CareerSetupDraft
+   */
+  select?: Prisma.CareerSetupDraftSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CareerSetupDraft
+   */
+  omit?: Prisma.CareerSetupDraftOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CareerSetupDraftInclude<ExtArgs> | null
+  where?: Prisma.CareerSetupDraftWhereInput
+  orderBy?: Prisma.CareerSetupDraftOrderByWithRelationInput | Prisma.CareerSetupDraftOrderByWithRelationInput[]
+  cursor?: Prisma.CareerSetupDraftWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CareerSetupDraftScalarFieldEnum | Prisma.CareerSetupDraftScalarFieldEnum[]
+}
+
+/**
+ * User.careerSetupsUpdated
+ */
+export type User$careerSetupsUpdatedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CareerSetupDraft
+   */
+  select?: Prisma.CareerSetupDraftSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CareerSetupDraft
+   */
+  omit?: Prisma.CareerSetupDraftOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CareerSetupDraftInclude<ExtArgs> | null
+  where?: Prisma.CareerSetupDraftWhereInput
+  orderBy?: Prisma.CareerSetupDraftOrderByWithRelationInput | Prisma.CareerSetupDraftOrderByWithRelationInput[]
+  cursor?: Prisma.CareerSetupDraftWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CareerSetupDraftScalarFieldEnum | Prisma.CareerSetupDraftScalarFieldEnum[]
 }
 
 /**

@@ -87,6 +87,8 @@ enum LearningStatus {
 }
 
 model User {
+  careerSetupsCreated        CareerSetupDraft[]  @relation("CareerSetupCreator")
+  careerSetupsUpdated        CareerSetupDraft[]  @relation("CareerSetupEditor")
   id                         String              @id @default(uuid()) @db.Uuid
   email                      String              @unique
   legalName                  String
@@ -407,6 +409,7 @@ model CompanySuggestion {
 }
 
 model JobRole {
+  setupDraft  CareerSetupDraft?
   id          String            @id @default(uuid()) @db.Uuid
   title       String            @unique
   description String
@@ -472,6 +475,7 @@ model FrameworkCompetency {
 }
 
 model AssessmentBlueprint {
+  setupDraft                    CareerSetupDraft?
   id                            String                   @id @default(uuid()) @db.Uuid
   jobRoleId                     String                   @db.Uuid
   jobRole                       JobRole                  @relation(fields: [jobRoleId], references: [id], onDelete: Restrict)
@@ -975,4 +979,26 @@ model TrainerReview {
   createdAt         DateTime       @default(now()) @db.Timestamptz(3)
 
   @@index([trainerProfileId, createdAt])
+}
+
+// Incomplete career content stays private here until one atomic publication.
+model CareerSetupDraft {
+  id                   String    @id @db.Uuid
+  version              Int       @default(1)
+  step                 Int       @default(0)
+  data                 Json      @default("{}")
+  createdById          String    @db.Uuid
+  updatedById          String    @db.Uuid
+  publishedCareerId    String?   @unique @db.Uuid
+  publishedBlueprintId String?   @unique @db.Uuid
+  publishedAt          DateTime? @db.Timestamptz(3)
+  createdAt            DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
+
+  createdBy          User                 @relation("CareerSetupCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy          User                 @relation("CareerSetupEditor", fields: [updatedById], references: [id], onDelete: Restrict)
+  publishedCareer    JobRole?             @relation(fields: [publishedCareerId], references: [id], onDelete: Restrict)
+  publishedBlueprint AssessmentBlueprint? @relation(fields: [publishedBlueprintId], references: [id], onDelete: Restrict)
+
+  @@index([publishedAt, updatedAt])
 }

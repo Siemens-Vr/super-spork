@@ -13712,6 +13712,959 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /admin/career-setups:
+    get:
+      operationId: get__admin_career_setups
+      tags:
+        - Administration
+      summary: List private resumable career setup drafts
+      description:
+        Requires careers.manage or assessments.manage and recent admin MFA. Returns metadata
+        only; drafts are never applicant catalogue records.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        title:
+                          type: string
+                        version:
+                          type: integer
+                        step:
+                          type: integer
+                        updatedAt:
+                          type: string
+                          format: date-time
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/career-setups/{id}:
+    get:
+      operationId: get__admin_career_setups_id_
+      tags:
+        - Administration
+      summary: Read a saved career setup draft
+      description:
+        Requires careers.manage or assessments.manage and recent MFA. Scenario questions and
+        private evaluation criteria are omitted without assessments.manage.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      version:
+                        type: integer
+                      step:
+                        type: integer
+                      data:
+                        type: object
+                        properties:
+                          career:
+                            type: object
+                            properties:
+                              title:
+                                type: string
+                                maxLength: 200
+                              description:
+                                type: string
+                                maxLength: 4000
+                              industryIds:
+                                maxItems: 10
+                                type: array
+                                items:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            required:
+                              - title
+                              - description
+                              - industryIds
+                            additionalProperties: false
+                          skills:
+                            type: object
+                            properties:
+                              title:
+                                type: string
+                                maxLength: 200
+                              rows:
+                                maxItems: 100
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    key:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    competencyId:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    code:
+                                      type: string
+                                      maxLength: 60
+                                    name:
+                                      type: string
+                                      maxLength: 200
+                                    description:
+                                      type: string
+                                      maxLength: 4000
+                                    weight:
+                                      type: string
+                                      maxLength: 16
+                                    requiredScore:
+                                      type: string
+                                      maxLength: 16
+                                    learningObjective:
+                                      type: string
+                                      maxLength: 2000
+                                    learningResources:
+                                      type: string
+                                      maxLength: 21000
+                                  required:
+                                    - key
+                                    - code
+                                    - name
+                                    - description
+                                    - weight
+                                    - requiredScore
+                                    - learningObjective
+                                    - learningResources
+                                  additionalProperties: false
+                            required:
+                              - title
+                              - rows
+                            additionalProperties: false
+                          assessment:
+                            type: object
+                            properties:
+                              title:
+                                type: string
+                                maxLength: 200
+                              durationMinutes:
+                                type: string
+                                maxLength: 16
+                              instructions:
+                                type: string
+                                maxLength: 4000
+                              language:
+                                type: string
+                                maxLength: 20
+                              allowText:
+                                type: boolean
+                              requiresAuthenticatedIdentity:
+                                type: boolean
+                              requiresAuthenticatedAcademic:
+                                type: boolean
+                              cameraPurpose:
+                                type: string
+                                maxLength: 1000
+                              accommodationInstructions:
+                                type: string
+                                maxLength: 1000
+                            required:
+                              - title
+                              - durationMinutes
+                              - instructions
+                              - language
+                              - allowText
+                              - requiresAuthenticatedIdentity
+                              - requiresAuthenticatedAcademic
+                              - cameraPurpose
+                              - accommodationInstructions
+                            additionalProperties: false
+                          scenarios:
+                            type: object
+                            properties:
+                              rows:
+                                maxItems: 20
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    key:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    scenarioId:
+                                      type: string
+                                      format: uuid
+                                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                    code:
+                                      type: string
+                                      maxLength: 60
+                                    title:
+                                      type: string
+                                      maxLength: 200
+                                    prompt:
+                                      type: string
+                                      maxLength: 6000
+                                    evaluationCriteria:
+                                      type: string
+                                      maxLength: 6000
+                                    maxFollowups:
+                                      type: string
+                                      maxLength: 16
+                                    competencyKeys:
+                                      maxItems: 30
+                                      type: array
+                                      items:
+                                        type: string
+                                        format: uuid
+                                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                  required:
+                                    - key
+                                    - code
+                                    - title
+                                    - prompt
+                                    - evaluationCriteria
+                                    - maxFollowups
+                                    - competencyKeys
+                                  additionalProperties: false
+                            required:
+                              - rows
+                            additionalProperties: false
+                          availability:
+                            type: object
+                            properties:
+                              mode:
+                                type: string
+                                enum:
+                                  - scheduled
+                                  - on-demand
+                              requiresSupervision:
+                                type: boolean
+                              requiresEquipment:
+                                type: boolean
+                              onDemandCapacity:
+                                type: string
+                                maxLength: 16
+                              startsAt:
+                                type: string
+                                maxLength: 30
+                              endsAt:
+                                type: string
+                                maxLength: 30
+                              timezone:
+                                type: string
+                                enum:
+                                  - Africa/Nairobi
+                                  - UTC
+                              capacity:
+                                type: string
+                                maxLength: 16
+                              minNoticeMinutes:
+                                type: string
+                                maxLength: 16
+                              maxHorizonDays:
+                                type: string
+                                maxLength: 16
+                              cancellationNoticeMinutes:
+                                type: string
+                                maxLength: 16
+                              rescheduleLimit:
+                                type: string
+                                maxLength: 16
+                            required:
+                              - mode
+                              - requiresSupervision
+                              - requiresEquipment
+                              - onDemandCapacity
+                              - startsAt
+                              - endsAt
+                              - timezone
+                              - capacity
+                              - minNoticeMinutes
+                              - maxHorizonDays
+                              - cancellationNoticeMinutes
+                              - rescheduleLimit
+                            additionalProperties: false
+                        additionalProperties: false
+                      publishedAt:
+                        type:
+                          - string
+                          - 'null'
+                        format: date-time
+                      publishedCareerId:
+                        type:
+                          - string
+                          - 'null'
+                        format: uuid
+                      publishedBlueprintId:
+                        type:
+                          - string
+                          - 'null'
+                        format: uuid
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put__admin_career_setups_id_
+      tags:
+        - Administration
+      summary: Save one career setup step with optimistic version checking
+      description:
+        Use a client-generated UUID and version 0 for the first save. Career and skills steps
+        require careers.manage; assessment, scenarios and availability require assessments.manage.
+        Section values follow CareerSetupData. Incomplete bounded drafts are allowed. Version
+        conflicts require an explicit reload. Writes are audited; payloads are limited to 3 MB.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+          description: Fetch GET /auth/csrf using the same cookie jar. Refresh after login, MFA or
+            reauthentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CareerSetupSave'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Message'
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/career-setups/{id}/review:
+    get:
+      operationId: get__admin_career_setups_id_review
+      tags:
+        - Administration
+      summary: Check saved setup completeness and publication readiness
+      description:
+        Requires careers.manage or assessments.manage with recent MFA. Issues are limited to
+        steps the administrator may edit. Full publication readiness requires both permissions.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      version:
+                        type: integer
+                      ready:
+                        type: boolean
+                      canPublish:
+                        type: boolean
+                      issues:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            step:
+                              type: integer
+                            message:
+                              type: string
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/career-setups/{id}/publish:
+    post:
+      operationId: post__admin_career_setups_id_publish
+      tags:
+        - Administration
+      summary: Approve and publish a complete career assessment atomically
+      description:
+        Requires both careers.manage and assessments.manage and recent MFA. Explicitly approves
+        the rubric and new scenarios. Validates current references, weights, coverage and
+        scheduled/on-demand delivery, then commits all content, capacity and publication audit
+        together. Failed transactions expose no partial career; repeat publication returns its
+        original outcome.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+          description: Fetch GET /auth/csrf using the same cookie jar. Refresh after login, MFA or
+            reauthentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CareerSetupPublish'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      careerId:
+                        type: string
+                        format: uuid
+                      blueprintId:
+                        type: string
+                        format: uuid
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/scenarios/{id}/approve:
+    patch:
+      operationId: patch__admin_scenarios_id_approve
+      tags:
+        - Administration
+      summary: Approve a draft assessment scenario
+      description:
+        Requires ADMIN, verified email, assessments.manage and recent MFA. Approval is audited
+        and repeatable; scenario content is unchanged. Create a new version to change its questions
+        or criteria.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+          description: Fetch GET /auth/csrf using the same cookie jar. Refresh after login, MFA or
+            reauthentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScenarioApprovalInput'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Scenario'
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /admin/assessment-attempts/{id}/accommodation:
     put:
       operationId: put__admin_assessment_attempts_id_accommodation
@@ -16401,6 +17354,230 @@ components:
         createdAt:
           type: string
           format: date-time
+    CareerSetupData:
+      type: object
+      properties:
+        career:
+          type: object
+          properties:
+            title:
+              type: string
+              maxLength: 200
+            description:
+              type: string
+              maxLength: 4000
+            industryIds:
+              maxItems: 10
+              type: array
+              items:
+                type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          required:
+            - title
+            - description
+            - industryIds
+          additionalProperties: false
+        skills:
+          type: object
+          properties:
+            title:
+              type: string
+              maxLength: 200
+            rows:
+              maxItems: 100
+              type: array
+              items:
+                type: object
+                properties:
+                  key:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  competencyId:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  code:
+                    type: string
+                    maxLength: 60
+                  name:
+                    type: string
+                    maxLength: 200
+                  description:
+                    type: string
+                    maxLength: 4000
+                  weight:
+                    type: string
+                    maxLength: 16
+                  requiredScore:
+                    type: string
+                    maxLength: 16
+                  learningObjective:
+                    type: string
+                    maxLength: 2000
+                  learningResources:
+                    type: string
+                    maxLength: 21000
+                required:
+                  - key
+                  - code
+                  - name
+                  - description
+                  - weight
+                  - requiredScore
+                  - learningObjective
+                  - learningResources
+                additionalProperties: false
+          required:
+            - title
+            - rows
+          additionalProperties: false
+        assessment:
+          type: object
+          properties:
+            title:
+              type: string
+              maxLength: 200
+            durationMinutes:
+              type: string
+              maxLength: 16
+            instructions:
+              type: string
+              maxLength: 4000
+            language:
+              type: string
+              maxLength: 20
+            allowText:
+              type: boolean
+            requiresAuthenticatedIdentity:
+              type: boolean
+            requiresAuthenticatedAcademic:
+              type: boolean
+            cameraPurpose:
+              type: string
+              maxLength: 1000
+            accommodationInstructions:
+              type: string
+              maxLength: 1000
+          required:
+            - title
+            - durationMinutes
+            - instructions
+            - language
+            - allowText
+            - requiresAuthenticatedIdentity
+            - requiresAuthenticatedAcademic
+            - cameraPurpose
+            - accommodationInstructions
+          additionalProperties: false
+        scenarios:
+          type: object
+          properties:
+            rows:
+              maxItems: 20
+              type: array
+              items:
+                type: object
+                properties:
+                  key:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  scenarioId:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  code:
+                    type: string
+                    maxLength: 60
+                  title:
+                    type: string
+                    maxLength: 200
+                  prompt:
+                    type: string
+                    maxLength: 6000
+                  evaluationCriteria:
+                    type: string
+                    maxLength: 6000
+                  maxFollowups:
+                    type: string
+                    maxLength: 16
+                  competencyKeys:
+                    maxItems: 30
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                      pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                required:
+                  - key
+                  - code
+                  - title
+                  - prompt
+                  - evaluationCriteria
+                  - maxFollowups
+                  - competencyKeys
+                additionalProperties: false
+          required:
+            - rows
+          additionalProperties: false
+        availability:
+          type: object
+          properties:
+            mode:
+              type: string
+              enum:
+                - scheduled
+                - on-demand
+            requiresSupervision:
+              type: boolean
+            requiresEquipment:
+              type: boolean
+            onDemandCapacity:
+              type: string
+              maxLength: 16
+            startsAt:
+              type: string
+              maxLength: 30
+            endsAt:
+              type: string
+              maxLength: 30
+            timezone:
+              type: string
+              enum:
+                - Africa/Nairobi
+                - UTC
+            capacity:
+              type: string
+              maxLength: 16
+            minNoticeMinutes:
+              type: string
+              maxLength: 16
+            maxHorizonDays:
+              type: string
+              maxLength: 16
+            cancellationNoticeMinutes:
+              type: string
+              maxLength: 16
+            rescheduleLimit:
+              type: string
+              maxLength: 16
+          required:
+            - mode
+            - requiresSupervision
+            - requiresEquipment
+            - onDemandCapacity
+            - startsAt
+            - endsAt
+            - timezone
+            - capacity
+            - minNoticeMinutes
+            - maxHorizonDays
+            - cancellationNoticeMinutes
+            - rescheduleLimit
+          additionalProperties: false
+      additionalProperties: false
     Blueprint:
       type: object
       properties:
@@ -16475,6 +17652,19 @@ components:
           $ref: '#/components/schemas/Career'
         framework:
           $ref: '#/components/schemas/Framework'
+        scenarios:
+          type: array
+          items:
+            type: object
+            properties:
+              blueprintId:
+                type: string
+                format: uuid
+              scenarioId:
+                type: string
+                format: uuid
+              position:
+                type: integer
         createdAt:
           type: string
           format: date-time
@@ -16840,6 +18030,46 @@ components:
         createdAt:
           type: string
           format: date-time
+    CareerSetupSave:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        section:
+          type: string
+          enum:
+            - career
+            - skills
+            - assessment
+            - scenarios
+            - availability
+        value: {}
+        step:
+          type: integer
+          minimum: 0
+          maximum: 5
+      required:
+        - version
+        - section
+        - value
+        - step
+      additionalProperties: false
+    CareerSetupPublish:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        confirmed:
+          type: boolean
+          const: true
+      required:
+        - version
+        - confirmed
+      additionalProperties: false
     Register:
       type: object
       properties:
@@ -17151,6 +18381,15 @@ components:
           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
       required:
         - slotId
+      additionalProperties: false
+    ScenarioApprovalInput:
+      type: object
+      properties:
+        approved:
+          type: boolean
+          const: true
+      required:
+        - approved
       additionalProperties: false
     OnDemandInput:
       type: object

@@ -336,3 +336,8 @@ export type TrainerQualification = Prisma.TrainerQualificationModel
  *
  */
 export type TrainerReview = Prisma.TrainerReviewModel
+/**
+ * Model CareerSetupDraft
+ *
+ */
+export type CareerSetupDraft = Prisma.CareerSetupDraftModel

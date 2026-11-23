@@ -109,7 +109,8 @@ export const ModelName = {
   TrainerInvitation: 'TrainerInvitation',
   TrainerProfile: 'TrainerProfile',
   TrainerQualification: 'TrainerQualification',
-  TrainerReview: 'TrainerReview'
+  TrainerReview: 'TrainerReview',
+  CareerSetupDraft: 'CareerSetupDraft'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -926,6 +927,23 @@ export const TrainerReviewScalarFieldEnum = {
 } as const
 
 export type TrainerReviewScalarFieldEnum = (typeof TrainerReviewScalarFieldEnum)[keyof typeof TrainerReviewScalarFieldEnum]
+
+
+export const CareerSetupDraftScalarFieldEnum = {
+  id: 'id',
+  version: 'version',
+  step: 'step',
+  data: 'data',
+  createdById: 'createdById',
+  updatedById: 'updatedById',
+  publishedCareerId: 'publishedCareerId',
+  publishedBlueprintId: 'publishedBlueprintId',
+  publishedAt: 'publishedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type CareerSetupDraftScalarFieldEnum = (typeof CareerSetupDraftScalarFieldEnum)[keyof typeof CareerSetupDraftScalarFieldEnum]
 
 
 export const SortOrder = {
