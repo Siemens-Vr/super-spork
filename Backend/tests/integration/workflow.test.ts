@@ -10,14 +10,20 @@ import { seed } from '../../prisma/seed.js';
 import {
   interviewer,
   type InterviewInput,
+  type InterviewOutput,
 } from '../../src/integrations/assessment-interview/provider.js';
+import {
+  assessmentGraph,
+  graphConfig,
+  type Workflow,
+} from '../../src/integrations/assessment-interview/graph.js';
 import { speechProviders } from '../../src/integrations/speech/providers.js';
 import { env } from '../../src/config/env.js';
 import { AppError } from '../../src/errors/app-error.js';
 import { seedInstitutions } from '../../prisma/seed-institutions.js';
 import { industryCatalogue, seedIndustries } from '../../prisma/seed-industries.js';
 import { companyCatalogue, seedCompanies } from '../../prisma/seed-companies.js';
-import { decrypt } from '../../src/utils/crypto.js';
+import { decrypt, verifier } from '../../src/utils/crypto.js';
 import { hashPassword } from '../../src/services/auth.service.js';
 import { storage } from '../../src/config/storage.js';
 import { googleProvider } from '../../src/integrations/google/client.js';
@@ -38,6 +44,7 @@ vi.mock('../../src/integrations/storage/clamav.js', () => ({
 const app = createApp();
 const server = createServer(app);
 const suite = process.env.TEST_DATABASE_URL ? describe : describe.skip;
+const invokeInterviewAdapter = interviewer.invoke.bind(interviewer);
 type Agent = ReturnType<typeof request.agent>;
 const password = 'a strong testing passphrase';
 const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF');
@@ -291,11 +298,13 @@ async function interactionFixture(policy: object = {}, current = true) {
     input.followups === 0
       ? {
           action: 'FOLLOW_UP',
+          responseKind: 'RELEVANT',
           message: 'What evidence would distinguish the controller from the sensor?',
           evaluations: [],
         }
       : {
           action: 'COMPLETE',
+          responseKind: 'RELEVANT',
           message: 'Your response has been recorded. We will move to the next scenario.',
           evaluations: input.requirements.map((r) => ({
             competencyId: r.competencyId,
@@ -391,62 +400,162 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
   async function immediateFixture(capacity = 1) {
     const fixture = await interactionFixture({ allowText: true }, false);
     await cancelBooking(adminId, fixture.booking.id, 'Use an immediate assessment instead', true);
-    await updateDelivery(adminId, fixture.blueprint.id, { onDemandEnabled: true, onDemandCapacity: capacity, requiresSupervision: false, requiresEquipment: false });
+    await updateDelivery(adminId, fixture.blueprint.id, {
+      onDemandEnabled: true,
+      onDemandCapacity: capacity,
+      requiresSupervision: false,
+      requiresEquipment: false,
+    });
     return fixture;
   }
+  it('enables immediate assessments by default and honours an explicit delivery opt-out', async () => {
+    const fixture = await interactionFixture({ allowText: true }, false);
+    const blueprint = await prisma.assessmentBlueprint.findUniqueOrThrow({
+      where: { id: fixture.blueprint.id },
+    });
+    expect(blueprint.onDemandEnabled).toBe(true);
+    await cancelBooking(
+      adminId,
+      fixture.booking.id,
+      'Use default immediate delivery instead',
+      true,
+    );
+    const reservation = await reserveOnDemand(
+      fixture.p.id,
+      blueprint.id,
+      'default-immediate-policy',
+    );
+    expect(reservation.onDemand).toBe(true);
+    await cancelBooking(adminId, reservation.id, 'Verify explicit immediate opt-out', true);
+    await updateDelivery(adminId, blueprint.id, {
+      onDemandEnabled: false,
+      onDemandCapacity: 1,
+      requiresSupervision: false,
+      requiresEquipment: false,
+    });
+    await expect(
+      reserveOnDemand(fixture.p.id, blueprint.id, 'disabled-immediate-policy'),
+    ).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
+  });
   async function sameBlueprintApplicant(blueprintId: string) {
     const p = await readyApplicant(false);
-    const b = await prisma.assessmentBlueprint.findUniqueOrThrow({ where: { id: blueprintId }, include: { jobRole: { include: { industries: true } } } });
-    const target = await post(p.a, '/assessments/targets', { jobRoleId: b.jobRoleId, industryIds: [b.jobRole.industries[0]!.industryId], companyIds: [], qualificationIds: [] });
+    const b = await prisma.assessmentBlueprint.findUniqueOrThrow({
+      where: { id: blueprintId },
+      include: { jobRole: { include: { industries: true } } },
+    });
+    const target = await post(p.a, '/assessments/targets', {
+      jobRoleId: b.jobRoleId,
+      industryIds: [b.jobRole.industries[0]!.industryId],
+      companyIds: [],
+      qualificationIds: [],
+    });
     expect(target.status).toBe(201);
-    expect((await post(p.a, `/assessments/targets/${target.body.data.id}/prepare`, { blueprintId })).status).toBe(200);
+    expect(
+      (await post(p.a, `/assessments/targets/${target.body.data.id}/prepare`, { blueprintId }))
+        .status,
+    ).toBe(200);
     return p;
   }
   it('on-demand admission is owned, idempotent, private and preserves full time after explicit preflight', async () => {
     const { p, blueprint } = await immediateFixture();
     const e = await p.a.get('/api/v1/assessments/eligibility');
-    expect(e.body.data.blueprints[0].onDemand).toMatchObject({ available: true, remainingCapacity: 1, setupMinutes: 5 });
-    const reserve = async () => p.a.post('/api/v1/assessments/on-demand').set('X-CSRF-Token', await csrf(p.a)).set('Idempotency-Key', 'immediate-owned-key').send({ blueprintId: blueprint.id });
+    expect(e.body.data.blueprints[0].onDemand).toMatchObject({
+      available: true,
+      remainingCapacity: 1,
+      setupMinutes: 5,
+    });
+    const reserve = async () =>
+      p.a
+        .post('/api/v1/assessments/on-demand')
+        .set('X-CSRF-Token', await csrf(p.a))
+        .set('Idempotency-Key', 'immediate-owned-key')
+        .send({ blueprintId: blueprint.id });
     const r = await reserve();
     expect(r.status).toBe(201);
     expect(r.body.data.onDemand).toBe(true);
     expect((await reserve()).body.data.bookingId).toBe(r.body.data.bookingId);
-    expect(await prisma.assessmentBooking.count({ where: { applicantId: p.id, onDemand: true } })).toBe(1);
+    expect(
+      await prisma.assessmentBooking.count({ where: { applicantId: p.id, onDemand: true } }),
+    ).toBe(1);
     const other = await applicant();
-    expect((await other.a.get(`/api/v1/assessments/${r.body.data.bookingId}/preflight`)).status).toBe(404);
+    expect(
+      (await other.a.get(`/api/v1/assessments/${r.body.data.bookingId}/preflight`)).status,
+    ).toBe(404);
     const ready = await p.a.get(`/api/v1/assessments/${r.body.data.bookingId}/preflight`);
-    expect(ready.body.data).toMatchObject({ canStart: true, onDemand: true, setupExpiresAt: r.body.data.setupExpiresAt });
-    expect((await post(p.a, `/assessments/${r.body.data.bookingId}/start`, { ...preflightInput, devices: { ...preflightInput.devices, microphone: 'DENIED' } })).status).toBe(422);
-    await prisma.assessmentBooking.update({ where: { id: r.body.data.bookingId }, data: { createdAt: new Date(Date.now() - 4 * 60000) } });
+    expect(ready.body.data).toMatchObject({
+      canStart: true,
+      onDemand: true,
+      setupExpiresAt: r.body.data.setupExpiresAt,
+    });
+    expect(
+      (
+        await post(p.a, `/assessments/${r.body.data.bookingId}/start`, {
+          ...preflightInput,
+          devices: { ...preflightInput.devices, microphone: 'DENIED' },
+        })
+      ).status,
+    ).toBe(422);
+    await prisma.assessmentBooking.update({
+      where: { id: r.body.data.bookingId },
+      data: { createdAt: new Date(Date.now() - 4 * 60000) },
+    });
     const started = await post(p.a, `/assessments/${r.body.data.bookingId}/start`, preflightInput);
     expect(started.status).toBe(200);
-    const saved = await prisma.assessmentBooking.findUniqueOrThrow({ where: { id: r.body.data.bookingId }, include: { slot: true } });
-    expect(saved.slot.endsAt.getTime() - saved.slot.startsAt.getTime()).toBe(blueprint.durationMinutes * 60000);
+    const saved = await prisma.assessmentBooking.findUniqueOrThrow({
+      where: { id: r.body.data.bookingId },
+      include: { slot: true },
+    });
+    expect(saved.slot.endsAt.getTime() - saved.slot.startsAt.getTime()).toBe(
+      blueprint.durationMinutes * 60000,
+    );
     expect(new Date(started.body.data.endsAt).getTime()).toBe(saved.slot.endsAt.getTime());
     const manager = await adminSession();
     const windows = await manager.get('/api/v1/admin/availability?limit=100');
     expect(windows.body.data.every((a: { onDemand: boolean }) => !a.onDemand)).toBe(true);
-    const privateWindow = await prisma.assessmentSlot.findUniqueOrThrow({ where: { id: saved.slotId } });
-    const edit = await manager.patch(`/api/v1/admin/availability/${privateWindow.availabilityId}`).set('X-CSRF-Token', await csrf(manager)).send({ active: true });
+    const privateWindow = await prisma.assessmentSlot.findUniqueOrThrow({
+      where: { id: saved.slotId },
+    });
+    const edit = await manager
+      .patch(`/api/v1/admin/availability/${privateWindow.availabilityId}`)
+      .set('X-CSRF-Token', await csrf(manager))
+      .send({ active: true });
     expect(edit.status).toBe(409);
   });
   it('serializes concurrent on-demand admissions and releases cancelled or expired setup reservations', async () => {
     const { p, blueprint } = await immediateFixture();
     const second = await sameBlueprintApplicant(blueprint.id);
-    const results = await Promise.allSettled([reserveOnDemand(p.id, blueprint.id, 'race-immediate-one'), reserveOnDemand(second.id, blueprint.id, 'race-immediate-two')]);
-    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
-    const failed = results.find(r => r.status === 'rejected') as PromiseRejectedResult;
+    const results = await Promise.allSettled([
+      reserveOnDemand(p.id, blueprint.id, 'race-immediate-one'),
+      reserveOnDemand(second.id, blueprint.id, 'race-immediate-two'),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
     expect(failed.reason.code).toBe('ON_DEMAND_FULL');
-    const winner = results.find(r => r.status === 'fulfilled') as PromiseFulfilledResult<Awaited<ReturnType<typeof reserveOnDemand>>>;
+    const winner = results.find((r) => r.status === 'fulfilled') as PromiseFulfilledResult<
+      Awaited<ReturnType<typeof reserveOnDemand>>
+    >;
     const loser = winner.value.applicantId === p.id ? second : p;
-    await cancelBooking(winner.value.applicantId, winner.value.id, 'Release this unused immediate place');
+    await cancelBooking(
+      winner.value.applicantId,
+      winner.value.id,
+      'Release this unused immediate place',
+    );
     const next = await reserveOnDemand(loser.id, blueprint.id, 'after-capacity-release');
-    await prisma.assessmentBooking.update({ where: { id: next.id }, data: { createdAt: new Date(Date.now() - 6 * 60000) } });
+    await prisma.assessmentBooking.update({
+      where: { id: next.id },
+      data: { createdAt: new Date(Date.now() - 6 * 60000) },
+    });
     // No worker or unrelated applicant reconciliation is required to free capacity.
-    const reused = await reserveOnDemand(winner.value.applicantId, blueprint.id, 'after-setup-expired');
+    const reused = await reserveOnDemand(
+      winner.value.applicantId,
+      blueprint.id,
+      'after-setup-expired',
+    );
     expect(reused.id).not.toBe(next.id);
     await reconcileApplicantBookings(loser.id);
-    expect((await prisma.assessmentBooking.findUniqueOrThrow({ where: { id: next.id } })).status).toBe('MISSED');
+    expect(
+      (await prisma.assessmentBooking.findUniqueOrThrow({ where: { id: next.id } })).status,
+    ).toBe('MISSED');
     expect((await eligibility(loser.id)).blueprints[0]!.onDemand.remainingCapacity).toBe(0);
   });
   it('finished interviews release immediate capacity during human review, while late processing remains bounded', async () => {
@@ -457,83 +566,209 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
     let session = started.body.data;
     const other = await sameBlueprintApplicant(blueprint.id);
     // An answer already accepted at the deadline may still be processing.
-    const pending = await prisma.assessmentResponse.create({ data: { sessionId: session.id, promptId: session.currentPromptId, idempotencyKey: 'pending-capacity-key', payloadHash: '0'.repeat(64), origin: 'TEXT', confirmedText: 'Safe technical evidence', createdAt: new Date(Date.now() - 2000) } });
-    await prisma.assessmentInteractionSession.update({ where: { id: session.id }, data: { pendingResponseId: pending.id } });
-    await prisma.assessmentSlot.update({ where: { id: reservation.slotId }, data: { endsAt: new Date(Date.now() - 1000), startsAt: new Date(Date.now() - 60000) } });
+    const pending = await prisma.assessmentResponse.create({
+      data: {
+        sessionId: session.id,
+        promptId: session.currentPromptId,
+        idempotencyKey: 'pending-capacity-key',
+        payloadHash: '0'.repeat(64),
+        origin: 'TEXT',
+        confirmedText: 'Safe technical evidence',
+        createdAt: new Date(Date.now() - 2000),
+      },
+    });
+    await prisma.assessmentInteractionSession.update({
+      where: { id: session.id },
+      data: { pendingResponseId: pending.id },
+    });
+    await prisma.assessmentSlot.update({
+      where: { id: reservation.slotId },
+      data: { endsAt: new Date(Date.now() - 1000), startsAt: new Date(Date.now() - 60000) },
+    });
     expect((await eligibility(other.id)).blueprints[0]!.onDemand.remainingCapacity).toBe(0);
-    await prisma.assessmentInteractionSession.update({ where: { id: session.id }, data: { pendingResponseId: null } });
-    await prisma.assessmentSlot.update({ where: { id: reservation.slotId }, data: { endsAt: new Date(Date.now() + 3600000) } });
+    await prisma.assessmentInteractionSession.update({
+      where: { id: session.id },
+      data: { pendingResponseId: null },
+    });
+    await prisma.assessmentSlot.update({
+      where: { id: reservation.slotId },
+      data: { endsAt: new Date(Date.now() + 3600000) },
+    });
     // The synthetic pending response is not part of the graph; remove it before continuing.
     await prisma.assessmentResponse.delete({ where: { id: pending.id } });
     for (let i = 0; i < 6; i++) {
-      const result = await answer(p.a, session.id, session.currentPromptId, `release-evidence-${i}`);
+      const result = await answer(
+        p.a,
+        session.id,
+        session.currentPromptId,
+        `release-evidence-${i}`,
+      );
       expect(result.status).toBe(200);
       session = result.body.data;
     }
     expect(session.status).toBe('AWAITING_REVIEW');
     expect((await eligibility(other.id)).blueprints[0]!.onDemand.remainingCapacity).toBe(1);
-    await expect(reserveOnDemand(other.id, blueprint.id, 'during-human-review')).resolves.toMatchObject({ onDemand: true });
-    expect((await prisma.assessmentBooking.findUniqueOrThrow({ where: { id: reservation.id } })).status).toBe('SCHEDULED');
+    await expect(
+      reserveOnDemand(other.id, blueprint.id, 'during-human-review'),
+    ).resolves.toMatchObject({ onDemand: true });
+    expect(
+      (await prisma.assessmentBooking.findUniqueOrThrow({ where: { id: reservation.id } })).status,
+    ).toBe('SCHEDULED');
   });
   it('delivery settings enforce MFA, supervision/equipment restrictions and occupied capacity', async () => {
     const { p, blueprint } = await immediateFixture(2);
     const second = await sameBlueprintApplicant(blueprint.id);
     const manager = await adminSession();
     const path = `/api/v1/admin/blueprints/${blueprint.id}/delivery`;
-    const settings = { onDemandEnabled: true, onDemandCapacity: 2, requiresSupervision: false, requiresEquipment: false };
-    expect((await p.a.patch(path).set('X-CSRF-Token', await csrf(p.a)).send(settings)).status).toBe(403);
+    const settings = {
+      onDemandEnabled: true,
+      onDemandCapacity: 2,
+      requiresSupervision: false,
+      requiresEquipment: false,
+    };
+    expect(
+      (
+        await p.a
+          .patch(path)
+          .set('X-CSRF-Token', await csrf(p.a))
+          .send(settings)
+      ).status,
+    ).toBe(403);
     for (const required of ['requiresSupervision', 'requiresEquipment']) {
-      expect((await manager.patch(path).set('X-CSRF-Token', await csrf(manager)).send({ ...settings, [required]: true })).status).toBe(422);
+      expect(
+        (
+          await manager
+            .patch(path)
+            .set('X-CSRF-Token', await csrf(manager))
+            .send({ ...settings, [required]: true })
+        ).status,
+      ).toBe(422);
     }
     await reserveOnDemand(p.id, blueprint.id, 'capacity-settings-one');
     await reserveOnDemand(second.id, blueprint.id, 'capacity-settings-two');
-    expect((await manager.patch(path).set('X-CSRF-Token', await csrf(manager)).send({ ...settings, onDemandCapacity: 1 })).status).toBe(409);
-    expect((await manager.patch(path).set('X-CSRF-Token', await csrf(manager)).send({ ...settings, onDemandEnabled: false, requiresSupervision: true })).status).toBe(200);
+    expect(
+      (
+        await manager
+          .patch(path)
+          .set('X-CSRF-Token', await csrf(manager))
+          .send({ ...settings, onDemandCapacity: 1 })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await manager
+          .patch(path)
+          .set('X-CSRF-Token', await csrf(manager))
+          .send({ ...settings, onDemandEnabled: false, requiresSupervision: true })
+      ).status,
+    ).toBe(200);
     const third = await sameBlueprintApplicant(blueprint.id);
-    await expect(reserveOnDemand(third.id, blueprint.id, 'supervised-not-immediate')).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
-    const reservations = await prisma.assessmentBooking.count({ where: { blueprintId: blueprint.id, onDemand: true, status: 'SCHEDULED' } });
+    await expect(
+      reserveOnDemand(third.id, blueprint.id, 'supervised-not-immediate'),
+    ).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
+    const reservations = await prisma.assessmentBooking.count({
+      where: { blueprintId: blueprint.id, onDemand: true, status: 'SCHEDULED' },
+    });
     expect(reservations).toBe(2);
     const noMfa = await adminSession(false);
-    expect((await noMfa.patch(path).set('X-CSRF-Token', await csrf(noMfa)).send(settings)).status).toBe(403);
+    expect(
+      (
+        await noMfa
+          .patch(path)
+          .set('X-CSRF-Token', await csrf(noMfa))
+          .send(settings)
+      ).status,
+    ).toBe(403);
   });
   it('immediate admission cannot bypass scheduled bookings, identity checks, scenarios or provider readiness', async () => {
     const { p, blueprint, booking } = await interactionFixture({ allowText: true }, false);
-    await expect(reserveOnDemand(p.id, blueprint.id, 'scheduled-key-bypass')).rejects.toMatchObject({ code: 'ACTIVE_BOOKING_EXISTS' });
-    await expect(reserveOnDemand(p.id, blueprint.id, booking.idempotencyKey)).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' });
+    await expect(reserveOnDemand(p.id, blueprint.id, 'scheduled-key-bypass')).rejects.toMatchObject(
+      { code: 'ACTIVE_BOOKING_EXISTS' },
+    );
+    await expect(reserveOnDemand(p.id, blueprint.id, booking.idempotencyKey)).rejects.toMatchObject(
+      { code: 'IDEMPOTENCY_CONFLICT' },
+    );
     await cancelBooking(p.id, booking.id, 'Prepare immediate admission test');
-    // Scheduled-only remains the default, even when a prepared target is eligible.
-    await expect(reserveOnDemand(p.id, blueprint.id, 'default-scheduled-only')).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
-    await updateDelivery(adminId, blueprint.id, { onDemandEnabled: true, onDemandCapacity: 1, requiresSupervision: false, requiresEquipment: false });
+    // Scheduled-only is an explicit exception, even when a prepared target is eligible.
+    await updateDelivery(adminId, blueprint.id, {
+      onDemandEnabled: false,
+      onDemandCapacity: 1,
+      requiresSupervision: false,
+      requiresEquipment: false,
+    });
+    await expect(
+      reserveOnDemand(p.id, blueprint.id, 'explicit-scheduled-only'),
+    ).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
+    await updateDelivery(adminId, blueprint.id, {
+      onDemandEnabled: true,
+      onDemandCapacity: 1,
+      requiresSupervision: false,
+      requiresEquipment: false,
+    });
     await prisma.document.update({ where: { id: p.identityId }, data: { status: 'REJECTED' } });
-    await expect(reserveOnDemand(p.id, blueprint.id, 'identity-not-immediate')).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
+    await expect(
+      reserveOnDemand(p.id, blueprint.id, 'identity-not-immediate'),
+    ).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
     await prisma.document.update({ where: { id: p.identityId }, data: { status: 'UNDER_REVIEW' } });
     vi.mocked(interviewer.ready).mockReturnValue(false);
-    await expect(reserveOnDemand(p.id, blueprint.id, 'provider-not-immediate')).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
+    await expect(
+      reserveOnDemand(p.id, blueprint.id, 'provider-not-immediate'),
+    ).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
     vi.mocked(interviewer.ready).mockReturnValue(true);
     await prisma.blueprintScenario.deleteMany({ where: { blueprintId: blueprint.id } });
-    await expect(reserveOnDemand(p.id, blueprint.id, 'scenario-not-immediate')).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
-    expect(await prisma.assessmentBooking.count({ where: { applicantId: p.id, onDemand: true } })).toBe(0);
+    await expect(
+      reserveOnDemand(p.id, blueprint.id, 'scenario-not-immediate'),
+    ).rejects.toMatchObject({ code: 'ON_DEMAND_UNAVAILABLE' });
+    expect(
+      await prisma.assessmentBooking.count({ where: { applicantId: p.id, onDemand: true } }),
+    ).toBe(0);
   });
   it('content authoring exposes assigned scenario order and approves drafts only with assessment permission and recent MFA', async () => {
     const { p, blueprint } = await interactionFixture({ allowText: true }, false);
-    const current = await prisma.blueprintScenario.findMany({ where: { blueprintId: blueprint.id }, orderBy: { position: 'asc' } });
-    const first = await prisma.assessmentScenario.findUniqueOrThrow({ where: { id: current[0]!.scenarioId } });
+    const current = await prisma.blueprintScenario.findMany({
+      where: { blueprintId: blueprint.id },
+      orderBy: { position: 'asc' },
+    });
+    const first = await prisma.assessmentScenario.findUniqueOrThrow({
+      where: { id: current[0]!.scenarioId },
+    });
     const manager = await adminSession();
-    const created = await post(manager, '/admin/scenarios', { code: `CONTENT-${++sequence}`, version: 1, title: 'Draft PLC diagnostic scenario', prompt: 'Describe how you would investigate a sensor fault safely.', evaluationCriteria: 'Assess safe isolation, observations and systematic fault diagnosis.', competencyIds: first.competencyIds, maxFollowups: 2, approved: false });
+    const created = await post(manager, '/admin/scenarios', {
+      code: `CONTENT-${++sequence}`,
+      version: 1,
+      title: 'Draft PLC diagnostic scenario',
+      prompt: 'Describe how you would investigate a sensor fault safely.',
+      evaluationCriteria: 'Assess safe isolation, observations and systematic fault diagnosis.',
+      competencyIds: first.competencyIds,
+      maxFollowups: 2,
+      approved: false,
+    });
     expect(created.status).toBe(201);
     const id = created.body.data.id as string;
-    const approve = async (agent: Agent, body: object = { approved: true }) => agent.patch(`/api/v1/admin/scenarios/${id}/approve`).set('X-CSRF-Token', await csrf(agent)).send(body);
+    const approve = async (agent: Agent, body: object = { approved: true }) =>
+      agent
+        .patch(`/api/v1/admin/scenarios/${id}/approve`)
+        .set('X-CSRF-Token', await csrf(agent))
+        .send(body);
     expect((await approve(p.a)).status).toBe(403);
-    expect((await approve(manager, { approved: true, prompt: 'Injected replacement question' })).status).toBe(422);
+    expect(
+      (await approve(manager, { approved: true, prompt: 'Injected replacement question' })).status,
+    ).toBe(422);
     expect((await approve(manager)).body.data.approved).toBe(true);
     expect((await approve(manager)).status).toBe(200);
-    expect(await prisma.auditLog.count({ where: { action: 'assessment.scenario_approved', resourceId: id } })).toBe(1);
+    expect(
+      await prisma.auditLog.count({
+        where: { action: 'assessment.scenario_approved', resourceId: id },
+      }),
+    ).toBe(1);
     const saved = await prisma.assessmentScenario.findUniqueOrThrow({ where: { id } });
     expect(saved.prompt).toBe(created.body.data.prompt);
     const list = await manager.get('/api/v1/admin/blueprints?limit=100');
     expect(list.status).toBe(200);
     const listed = list.body.data.find((b: { id: string }) => b.id === blueprint.id);
-    expect(listed.scenarios.map((r: { scenarioId: string }) => r.scenarioId)).toEqual(current.map(r => r.scenarioId));
+    expect(listed.scenarios.map((r: { scenarioId: string }) => r.scenarioId)).toEqual(
+      current.map((r) => r.scenarioId),
+    );
     const applicantView = await p.a.get(`/api/v1/assessments/blueprints/${blueprint.id}`);
     expect(applicantView.status).toBe(200);
     expect(applicantView.body.data.scenarios).toBeUndefined();
@@ -543,108 +778,393 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
   });
   async function setupFixture(a: Agent, mode: 'scheduled' | 'on-demand' = 'on-demand') {
     const industry = await prisma.industry.findFirstOrThrow({ where: { active: true } });
-    const id = crypto.randomUUID(), skill = crypto.randomUUID(), scenario = crypto.randomUUID(), index = ++sequence;
+    const id = crypto.randomUUID(),
+      skill = crypto.randomUUID(),
+      scenario = crypto.randomUUID(),
+      index = ++sequence;
     const data = {
-      career: { title: `Wizard career ${index}`, description: 'Career created through the complete setup wizard.', industryIds: [industry.id] },
-      skills: { title: 'Wizard core framework', rows: [{ key: skill, code: `WIZARD_SKILL_${index}`, name: 'Safe PLC diagnosis', description: 'Diagnose industrial controls using safe procedures.', weight: '100', requiredScore: '70', learningObjective: 'Demonstrate safe systematic fault diagnosis.', learningResources: '' }] },
-      assessment: { title: 'Wizard PLC assessment', durationMinutes: '10', instructions: 'Explain a safe systematic diagnostic approach.', language: 'en', allowText: true, requiresAuthenticatedIdentity: false, requiresAuthenticatedAcademic: false, cameraPurpose: 'Camera preview stays on your device; video is not uploaded.', accommodationInstructions: 'Contact the assessment provider if a required device is unavailable.' },
-      scenarios: { rows: [{ key: scenario, code: `WIZARD_SCENARIO_${index}`, title: 'Safe motor diagnosis', prompt: 'A motor fails to start. Explain how to diagnose its PLC logic safely.', evaluationCriteria: 'Check safe isolation, interlocks, systematic diagnosis and verified recovery.', maxFollowups: '2', competencyKeys: [skill] }] },
-      availability: { mode, requiresSupervision: false, requiresEquipment: false, onDemandCapacity: '2', startsAt: new Date(Date.now() + 86400000).toISOString().slice(0, 16), endsAt: new Date(Date.now() + 90000000).toISOString().slice(0, 16), timezone: 'UTC', capacity: '2', minNoticeMinutes: '60', maxHorizonDays: '90', cancellationNoticeMinutes: '60', rescheduleLimit: '2' },
+      career: {
+        title: `Wizard career ${index}`,
+        description: 'Career created through the complete setup wizard.',
+        industryIds: [industry.id],
+      },
+      skills: {
+        title: 'Wizard core framework',
+        rows: [
+          {
+            key: skill,
+            code: `WIZARD_SKILL_${index}`,
+            name: 'Safe PLC diagnosis',
+            description: 'Diagnose industrial controls using safe procedures.',
+            weight: '100',
+            requiredScore: '70',
+            learningObjective: 'Demonstrate safe systematic fault diagnosis.',
+            learningResources: '',
+          },
+        ],
+      },
+      assessment: {
+        title: 'Wizard PLC assessment',
+        durationMinutes: '10',
+        instructions: 'Explain a safe systematic diagnostic approach.',
+        language: 'en',
+        allowText: true,
+        requiresAuthenticatedIdentity: false,
+        requiresAuthenticatedAcademic: false,
+        cameraPurpose: 'Camera preview stays on your device; video is not uploaded.',
+        accommodationInstructions:
+          'Contact the assessment provider if a required device is unavailable.',
+      },
+      scenarios: {
+        rows: [
+          {
+            key: scenario,
+            code: `WIZARD_SCENARIO_${index}`,
+            title: 'Safe motor diagnosis',
+            prompt: 'A motor fails to start. Explain how to diagnose its PLC logic safely.',
+            evaluationCriteria:
+              'Check safe isolation, interlocks, systematic diagnosis and verified recovery.',
+            maxFollowups: '2',
+            competencyKeys: [skill],
+          },
+        ],
+      },
+      availability: {
+        mode,
+        requiresSupervision: false,
+        requiresEquipment: false,
+        onDemandCapacity: '2',
+        startsAt: new Date(Date.now() + 86400000).toISOString().slice(0, 16),
+        endsAt: new Date(Date.now() + 90000000).toISOString().slice(0, 16),
+        timezone: 'UTC',
+        capacity: '2',
+        minNoticeMinutes: '60',
+        maxHorizonDays: '90',
+        cancellationNoticeMinutes: '60',
+        rescheduleLimit: '2',
+      },
     };
     let version = 0;
     for (const [step, [section, value]] of Object.entries(data).entries()) {
-      const saved = await a.put(`/api/v1/admin/career-setups/${id}`).set('X-CSRF-Token', await csrf(a)).send({ version, section, value, step: step + 1 });
-      expect(saved.status, JSON.stringify(saved.body)).toBe(200); version = saved.body.data.version;
+      const saved = await a
+        .put(`/api/v1/admin/career-setups/${id}`)
+        .set('X-CSRF-Token', await csrf(a))
+        .send({ version, section, value, step: step + 1 });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+      version = saved.body.data.version;
     }
     return { id, version, data, skill, scenario, industry };
   }
   it('career setup drafts remain private, resume safely and publish one complete on-demand assessment atomically', async () => {
-    const a = await adminSession(), fixture = await setupFixture(a);
+    const a = await adminSession(),
+      fixture = await setupFixture(a);
     expect(await prisma.jobRole.count({ where: { title: fixture.data.career.title } })).toBe(0);
     const restored = await a.get(`/api/v1/admin/career-setups/${fixture.id}`);
     expect(restored.body.data.data.scenarios).toEqual(fixture.data.scenarios);
     const listed = await a.get('/api/v1/admin/career-setups?limit=100');
-    expect(JSON.stringify(listed.body)).not.toContain(fixture.data.scenarios.rows[0]!.evaluationCriteria);
-    expect((await a.get(`/api/v1/admin/career-setups/${fixture.id}/review`)).body.data.ready).toBe(true);
-    expect((await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: false })).status).toBe(422);
-    const published = await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: true });
+    expect(JSON.stringify(listed.body)).not.toContain(
+      fixture.data.scenarios.rows[0]!.evaluationCriteria,
+    );
+    expect((await a.get(`/api/v1/admin/career-setups/${fixture.id}/review`)).body.data.ready).toBe(
+      true,
+    );
+    expect(
+      (
+        await post(a, `/admin/career-setups/${fixture.id}/publish`, {
+          version: fixture.version,
+          confirmed: false,
+        })
+      ).status,
+    ).toBe(422);
+    const published = await post(a, `/admin/career-setups/${fixture.id}/publish`, {
+      version: fixture.version,
+      confirmed: true,
+    });
     expect(published.status, JSON.stringify(published.body)).toBe(200);
-    const repeated = await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: true });
+    const repeated = await post(a, `/admin/career-setups/${fixture.id}/publish`, {
+      version: fixture.version,
+      confirmed: true,
+    });
     expect(repeated.body.data).toEqual(published.body.data);
-    const blueprint = await prisma.assessmentBlueprint.findUniqueOrThrow({ where: { id: published.body.data.blueprintId }, include: { framework: true, scenarios: { include: { scenario: true } } } });
-    expect(blueprint.active && blueprint.onDemandEnabled && blueprint.framework.approved && blueprint.scenarios[0]!.scenario.approved).toBe(true);
+    const blueprint = await prisma.assessmentBlueprint.findUniqueOrThrow({
+      where: { id: published.body.data.blueprintId },
+      include: { framework: true, scenarios: { include: { scenario: true } } },
+    });
+    expect(
+      blueprint.active &&
+        blueprint.onDemandEnabled &&
+        blueprint.framework.approved &&
+        blueprint.scenarios[0]!.scenario.approved,
+    ).toBe(true);
     expect(blueprint.onDemandCapacity).toBe(2);
-    expect(await prisma.auditLog.count({ where: { resourceId: fixture.id, action: 'career_setup.published' } })).toBe(1);
+    expect(
+      await prisma.auditLog.count({
+        where: { resourceId: fixture.id, action: 'career_setup.published' },
+      }),
+    ).toBe(1);
     const applicant = await readyApplicant(false);
     expect((await applicant.a.get(`/api/v1/admin/career-setups/${fixture.id}`)).status).toBe(403);
-    expect((await applicant.a.get(`/api/v1/careers/${published.body.data.careerId}`)).status).toBe(200);
-    const target = await post(applicant.a, '/assessments/targets', { jobRoleId: published.body.data.careerId, industryIds: [fixture.industry.id], companyIds: [], qualificationIds: [] });
+    expect((await applicant.a.get(`/api/v1/careers/${published.body.data.careerId}`)).status).toBe(
+      200,
+    );
+    const target = await post(applicant.a, '/assessments/targets', {
+      jobRoleId: published.body.data.careerId,
+      industryIds: [fixture.industry.id],
+      companyIds: [],
+      qualificationIds: [],
+    });
     expect(target.status).toBe(201);
-    expect((await post(applicant.a, `/assessments/targets/${target.body.data.id}/prepare`, { blueprintId: blueprint.id })).status).toBe(200);
+    expect(
+      (
+        await post(applicant.a, `/assessments/targets/${target.body.data.id}/prepare`, {
+          blueprintId: blueprint.id,
+        })
+      ).status,
+    ).toBe(200);
   });
   it('career setup enforces MFA, separate step permissions, private criteria and optimistic draft versions', async () => {
-    const a = await adminSession(), fixture = await setupFixture(a);
-    const stale = await a.put(`/api/v1/admin/career-setups/${fixture.id}`).set('X-CSRF-Token', await csrf(a)).send({ version: 0, section: 'career', value: fixture.data.career, step: 0 });
+    const a = await adminSession(),
+      fixture = await setupFixture(a);
+    const stale = await a
+      .put(`/api/v1/admin/career-setups/${fixture.id}`)
+      .set('X-CSRF-Token', await csrf(a))
+      .send({ version: 0, section: 'career', value: fixture.data.career, step: 0 });
     expect(stale.status).toBe(409);
     const role = await prisma.role.findUniqueOrThrow({ where: { name: 'ADMIN' } });
-    const permission = await prisma.permission.findUniqueOrThrow({ where: { name: 'assessments.manage' } });
-    await prisma.rolePermission.delete({ where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } } });
+    const permission = await prisma.permission.findUniqueOrThrow({
+      where: { name: 'assessments.manage' },
+    });
+    await prisma.rolePermission.delete({
+      where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
+    });
     try {
       const read = await a.get(`/api/v1/admin/career-setups/${fixture.id}`);
-      expect(read.status).toBe(200); expect(read.body.data.data.scenarios).toBeUndefined();
-      expect((await a.put(`/api/v1/admin/career-setups/${fixture.id}`).set('X-CSRF-Token', await csrf(a)).send({ version: fixture.version, section: 'scenarios', value: fixture.data.scenarios, step: 3 })).status).toBe(403);
-      expect((await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: true })).status).toBe(403);
-    } finally { await prisma.rolePermission.create({ data: { roleId: role.id, permissionId: permission.id } }); }
+      expect(read.status).toBe(200);
+      expect(read.body.data.data.scenarios).toBeUndefined();
+      expect(
+        (
+          await a
+            .put(`/api/v1/admin/career-setups/${fixture.id}`)
+            .set('X-CSRF-Token', await csrf(a))
+            .send({
+              version: fixture.version,
+              section: 'scenarios',
+              value: fixture.data.scenarios,
+              step: 3,
+            })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await post(a, `/admin/career-setups/${fixture.id}/publish`, {
+            version: fixture.version,
+            confirmed: true,
+          })
+        ).status,
+      ).toBe(403);
+    } finally {
+      await prisma.rolePermission.create({
+        data: { roleId: role.id, permissionId: permission.id },
+      });
+    }
     const noMfa = await adminSession(false);
-    expect((await noMfa.get(`/api/v1/admin/career-setups/${fixture.id}`)).body.error.code).toBe('MFA_REQUIRED');
+    expect((await noMfa.get(`/api/v1/admin/career-setups/${fixture.id}`)).body.error.code).toBe(
+      'MFA_REQUIRED',
+    );
   });
   it('invalid scoring, missing scenario coverage and unsafe delivery block publication without exposing partial content', async () => {
-    const a = await adminSession(), fixture = await setupFixture(a);
-    const data = structuredClone(fixture.data); data.skills.rows[0]!.weight = '90'; data.scenarios.rows[0]!.competencyKeys = []; data.availability.requiresEquipment = true;
+    const a = await adminSession(),
+      fixture = await setupFixture(a);
+    const data = structuredClone(fixture.data);
+    data.skills.rows[0]!.weight = '90';
+    data.scenarios.rows[0]!.competencyKeys = [];
+    data.availability.requiresEquipment = true;
     await prisma.careerSetupDraft.update({ where: { id: fixture.id }, data: { data } });
     const review = await a.get(`/api/v1/admin/career-setups/${fixture.id}/review`);
     expect(review.body.data.ready).toBe(false);
-    expect(review.body.data.issues.map((i: { step: number }) => i.step)).toEqual(expect.arrayContaining([1, 3, 4]));
-    expect((await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: true })).status).toBe(422);
+    expect(review.body.data.issues.map((i: { step: number }) => i.step)).toEqual(
+      expect.arrayContaining([1, 3, 4]),
+    );
+    expect(
+      (
+        await post(a, `/admin/career-setups/${fixture.id}/publish`, {
+          version: fixture.version,
+          confirmed: true,
+        })
+      ).status,
+    ).toBe(422);
     expect(await prisma.jobRole.count({ where: { title: fixture.data.career.title } })).toBe(0);
     expect(await prisma.competency.count({ where: { id: fixture.skill } })).toBe(0);
     expect(await prisma.assessmentScenario.count({ where: { id: fixture.scenario } })).toBe(0);
   });
   it('scheduled wizard publication reuses approved content and generates bookable slots with the configured policies', async () => {
-    const a = await adminSession(), fixture = await setupFixture(a, 'scheduled');
-    const competency = await prisma.competency.create({ data: { code: `REUSE_${++sequence}`, name: 'Reusable diagnostic competency', description: 'Safe engineering reasoning from a reusable definition.' } });
-    const scenario = await prisma.assessmentScenario.create({ data: { code: `REUSE_SCENARIO_${sequence}`, version: 1, title: 'Reusable approved question', prompt: 'Explain how to diagnose a PLC interlock fault safely.', evaluationCriteria: 'Check isolation, observations, systematic logic tracing and safe recovery.', competencyIds: [competency.id], approved: true } });
-    const data = { ...fixture.data, skills: { ...fixture.data.skills, rows: fixture.data.skills.rows.map(r => ({ ...r, competencyId: competency.id })) }, scenarios: { rows: [{ ...fixture.data.scenarios.rows[0]!, scenarioId: scenario.id }] } };
+    const a = await adminSession(),
+      fixture = await setupFixture(a, 'scheduled');
+    const competency = await prisma.competency.create({
+      data: {
+        code: `REUSE_${++sequence}`,
+        name: 'Reusable diagnostic competency',
+        description: 'Safe engineering reasoning from a reusable definition.',
+      },
+    });
+    const scenario = await prisma.assessmentScenario.create({
+      data: {
+        code: `REUSE_SCENARIO_${sequence}`,
+        version: 1,
+        title: 'Reusable approved question',
+        prompt: 'Explain how to diagnose a PLC interlock fault safely.',
+        evaluationCriteria:
+          'Check isolation, observations, systematic logic tracing and safe recovery.',
+        competencyIds: [competency.id],
+        approved: true,
+      },
+    });
+    const data = {
+      ...fixture.data,
+      skills: {
+        ...fixture.data.skills,
+        rows: fixture.data.skills.rows.map((r) => ({ ...r, competencyId: competency.id })),
+      },
+      scenarios: { rows: [{ ...fixture.data.scenarios.rows[0]!, scenarioId: scenario.id }] },
+    };
     await prisma.careerSetupDraft.update({ where: { id: fixture.id }, data: { data } });
-    const published = await post(a, `/admin/career-setups/${fixture.id}/publish`, { version: fixture.version, confirmed: true });
+    const published = await post(a, `/admin/career-setups/${fixture.id}/publish`, {
+      version: fixture.version,
+      confirmed: true,
+    });
     expect(published.status, JSON.stringify(published.body)).toBe(200);
-    const availability = await prisma.assessmentAvailability.findFirstOrThrow({ where: { blueprintId: published.body.data.blueprintId }, include: { slots: true } });
-    expect(availability.slots.length).toBe(6); expect(availability.capacity).toBe(2); expect(availability.minNoticeMinutes).toBe(60);
+    const availability = await prisma.assessmentAvailability.findFirstOrThrow({
+      where: { blueprintId: published.body.data.blueprintId },
+      include: { slots: true },
+    });
+    expect(availability.slots.length).toBe(6);
+    expect(availability.capacity).toBe(2);
+    expect(availability.minNoticeMinutes).toBe(60);
     expect(await prisma.assessmentScenario.count({ where: { id: fixture.scenario } })).toBe(0);
-    const link = await prisma.blueprintScenario.findFirstOrThrow({ where: { blueprintId: published.body.data.blueprintId } }); expect(link.scenarioId).toBe(scenario.id);
+    const link = await prisma.blueprintScenario.findFirstOrThrow({
+      where: { blueprintId: published.body.data.blueprintId },
+    });
+    expect(link.scenarioId).toBe(scenario.id);
   });
   it('paginates all owned documents and filters eligible qualifications beyond the first 100 records', async () => {
     const p = await applicant();
     const other = await applicant();
     const createdAt = new Date('2025-01-01T00:00:00Z');
-    const base = { applicantId: p.id, mimeType: 'application/pdf', size: 100, sha256: '0'.repeat(64), scanStatus: 'CLEAN' as const, status: 'AUTHENTICATED' as const, createdAt };
+    const base = {
+      applicantId: p.id,
+      mimeType: 'application/pdf',
+      size: 100,
+      sha256: '0'.repeat(64),
+      scanStatus: 'CLEAN' as const,
+      status: 'AUTHENTICATED' as const,
+      createdAt,
+    };
     const fillerIds = Array.from({ length: 110 }, () => crypto.randomUUID());
-    await prisma.document.createMany({ data: fillerIds.map(id => ({ ...base, id, category: 'OTHER', title: 'Synthetic paginated document', storageKey: crypto.randomUUID() })) });
-    const current = await prisma.document.create({ data: { ...base, category: 'BACHELOR', title: 'Older current qualification', courseName: 'Engineering', createdAt: new Date('2020-01-01T00:00:00Z'), storageKey: crypto.randomUUID() } });
-    const old = await prisma.document.create({ data: { ...base, category: 'DIPLOMA', title: 'Previous qualification', courseName: 'Engineering', createdAt: new Date('2020-01-01T00:00:00Z'), storageKey: crypto.randomUUID() } });
-    const oldTranscript = await prisma.document.create({ data: { ...base, category: 'TRANSCRIPT', title: 'Previous transcript', qualificationId: old.id, status: 'UNDER_REVIEW', createdAt: new Date('2020-01-01T00:00:00Z'), storageKey: crypto.randomUUID() } });
-    const replacement = await prisma.document.create({ data: { ...base, category: 'DIPLOMA', title: 'Current replacement qualification', courseName: 'Engineering', replacesId: old.id, createdAt: new Date('2021-01-01T00:00:00Z'), storageKey: crypto.randomUUID() } });
-    await prisma.document.create({ data: { ...base, category: 'TRANSCRIPT', title: 'Current transcript', qualificationId: replacement.id, status: 'UNDER_REVIEW', createdAt: new Date('2021-01-01T00:00:00Z'), storageKey: crypto.randomUUID() } });
-    await prisma.document.createMany({ data: [
-      { ...base, category: 'MASTER', title: 'Rejected qualification', courseName: 'Engineering', status: 'REJECTED', createdAt: new Date('2020-01-01T00:00:00Z'), storageKey: crypto.randomUUID() },
-      { ...base, category: 'PHD', title: 'Unscanned qualification', courseName: 'Engineering', status: 'UPLOADED', scanStatus: 'QUARANTINED', createdAt: new Date('2020-01-01T00:00:00Z'), storageKey: crypto.randomUUID() },
-    ] });
-    await prisma.verificationStatusHistory.create({ data: { documentId: current.id, toStatus: 'AUTHENTICATED', actorId: p.id, reason: 'Synthetic historical verification evidence' } });
+    await prisma.document.createMany({
+      data: fillerIds.map((id) => ({
+        ...base,
+        id,
+        category: 'OTHER',
+        title: 'Synthetic paginated document',
+        storageKey: crypto.randomUUID(),
+      })),
+    });
+    const current = await prisma.document.create({
+      data: {
+        ...base,
+        category: 'BACHELOR',
+        title: 'Older current qualification',
+        courseName: 'Engineering',
+        createdAt: new Date('2020-01-01T00:00:00Z'),
+        storageKey: crypto.randomUUID(),
+      },
+    });
+    const old = await prisma.document.create({
+      data: {
+        ...base,
+        category: 'DIPLOMA',
+        title: 'Previous qualification',
+        courseName: 'Engineering',
+        createdAt: new Date('2020-01-01T00:00:00Z'),
+        storageKey: crypto.randomUUID(),
+      },
+    });
+    const oldTranscript = await prisma.document.create({
+      data: {
+        ...base,
+        category: 'TRANSCRIPT',
+        title: 'Previous transcript',
+        qualificationId: old.id,
+        status: 'UNDER_REVIEW',
+        createdAt: new Date('2020-01-01T00:00:00Z'),
+        storageKey: crypto.randomUUID(),
+      },
+    });
+    const replacement = await prisma.document.create({
+      data: {
+        ...base,
+        category: 'DIPLOMA',
+        title: 'Current replacement qualification',
+        courseName: 'Engineering',
+        replacesId: old.id,
+        createdAt: new Date('2021-01-01T00:00:00Z'),
+        storageKey: crypto.randomUUID(),
+      },
+    });
+    await prisma.document.create({
+      data: {
+        ...base,
+        category: 'TRANSCRIPT',
+        title: 'Current transcript',
+        qualificationId: replacement.id,
+        status: 'UNDER_REVIEW',
+        createdAt: new Date('2021-01-01T00:00:00Z'),
+        storageKey: crypto.randomUUID(),
+      },
+    });
+    await prisma.document.createMany({
+      data: [
+        {
+          ...base,
+          category: 'MASTER',
+          title: 'Rejected qualification',
+          courseName: 'Engineering',
+          status: 'REJECTED',
+          createdAt: new Date('2020-01-01T00:00:00Z'),
+          storageKey: crypto.randomUUID(),
+        },
+        {
+          ...base,
+          category: 'PHD',
+          title: 'Unscanned qualification',
+          courseName: 'Engineering',
+          status: 'UPLOADED',
+          scanStatus: 'QUARANTINED',
+          createdAt: new Date('2020-01-01T00:00:00Z'),
+          storageKey: crypto.randomUUID(),
+        },
+      ],
+    });
+    await prisma.verificationStatusHistory.create({
+      data: {
+        documentId: current.id,
+        toStatus: 'AUTHENTICATED',
+        actorId: p.id,
+        reason: 'Synthetic historical verification evidence',
+      },
+    });
     const first = await p.a.get('/api/v1/documents');
     expect(first.status).toBe(200);
     expect(first.body.data).toHaveLength(100);
-    expect(first.body.meta).toMatchObject({ total: 117, limit: 100, hasMore: true, summary: { current: 115, authenticated: 112 } });
-    expect(first.body.data.map((doc: { id: string }) => doc.id)).toEqual([...fillerIds].sort().reverse().slice(0, 100));
+    expect(first.body.meta).toMatchObject({
+      total: 117,
+      limit: 100,
+      hasMore: true,
+      summary: { current: 115, authenticated: 112 },
+    });
+    expect(first.body.data.map((doc: { id: string }) => doc.id)).toEqual(
+      [...fillerIds].sort().reverse().slice(0, 100),
+    );
     const next = await p.a.get('/api/v1/documents').query({ cursor: first.body.meta.nextCursor });
     expect(next.status).toBe(200);
     expect(next.body.data).toHaveLength(17);
@@ -652,33 +1172,75 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
     const ids = [...first.body.data, ...next.body.data].map((doc: { id: string }) => doc.id);
     expect(new Set(ids).size).toBe(117);
     expect(next.body.data.find((doc: { id: string }) => doc.id === old.id).isCurrent).toBe(false);
-    expect(next.body.data.find((doc: { id: string }) => doc.id === oldTranscript.id).isCurrent).toBe(false);
-    expect(next.body.data.find((doc: { id: string }) => doc.id === current.id).isCurrent).toBe(true);
+    expect(
+      next.body.data.find((doc: { id: string }) => doc.id === oldTranscript.id).isCurrent,
+    ).toBe(false);
+    expect(next.body.data.find((doc: { id: string }) => doc.id === current.id).isCurrent).toBe(
+      true,
+    );
     expect(first.text + next.text).not.toContain('storageKey');
     const history = await p.a.get(`/api/v1/documents/${current.id}/verification`);
     expect(history.status).toBe(200);
     expect(history.body.data.history[0].reason).toBe('Synthetic historical verification evidence');
-    const eligible = await p.a.get('/api/v1/documents').query({ eligibleForAssessment: true, limit: 1 });
-    const eligibleNext = await p.a.get('/api/v1/documents').query({ eligibleForAssessment: true, limit: 1, cursor: eligible.body.meta.nextCursor });
+    const eligible = await p.a
+      .get('/api/v1/documents')
+      .query({ eligibleForAssessment: true, limit: 1 });
+    const eligibleNext = await p.a
+      .get('/api/v1/documents')
+      .query({ eligibleForAssessment: true, limit: 1, cursor: eligible.body.meta.nextCursor });
     expect(eligible.body.meta.total).toBe(2);
-    expect([eligible.body.data[0].id, eligibleNext.body.data[0].id].sort()).toEqual([current.id, replacement.id].sort());
-    const foreignCursor = await other.a.get('/api/v1/documents').query({ cursor: first.body.meta.nextCursor });
+    expect([eligible.body.data[0].id, eligibleNext.body.data[0].id].sort()).toEqual(
+      [current.id, replacement.id].sort(),
+    );
+    const foreignCursor = await other.a
+      .get('/api/v1/documents')
+      .query({ cursor: first.body.meta.nextCursor });
     expect(foreignCursor.status).toBe(200);
     expect(foreignCursor.body.data).toEqual([]);
     expect(foreignCursor.body.meta.total).toBe(0);
-    for (const query of [{ cursor: 'not-a-document-cursor' }, { limit: 101 }, { limit: 0 }, { eligibleForAssessment: 'invalid' }]) {
+    for (const query of [
+      { cursor: 'not-a-document-cursor' },
+      { limit: 101 },
+      { limit: 0 },
+      { eligibleForAssessment: 'invalid' },
+    ]) {
       expect((await p.a.get('/api/v1/documents').query(query)).status).toBe(422);
     }
     // Newer uploads between page reads must not shift the remaining records.
-    await prisma.document.create({ data: { ...base, category: 'OTHER', title: 'Newer concurrent upload', createdAt: new Date(), storageKey: crypto.randomUUID() } });
-    const afterInsert = await p.a.get('/api/v1/documents').query({ cursor: first.body.meta.nextCursor });
-    expect(afterInsert.body.data.map((doc: { id: string }) => doc.id)).toEqual(next.body.data.map((doc: { id: string }) => doc.id));
-    await prisma.document.createMany({ data: Array.from({ length: 103 }, () => ({ ...base, category: 'NATIONAL_ID', title: 'Synthetic identity version', storageKey: crypto.randomUUID() })) });
+    await prisma.document.create({
+      data: {
+        ...base,
+        category: 'OTHER',
+        title: 'Newer concurrent upload',
+        createdAt: new Date(),
+        storageKey: crypto.randomUUID(),
+      },
+    });
+    const afterInsert = await p.a
+      .get('/api/v1/documents')
+      .query({ cursor: first.body.meta.nextCursor });
+    expect(afterInsert.body.data.map((doc: { id: string }) => doc.id)).toEqual(
+      next.body.data.map((doc: { id: string }) => doc.id),
+    );
+    await prisma.document.createMany({
+      data: Array.from({ length: 103 }, () => ({
+        ...base,
+        category: 'NATIONAL_ID',
+        title: 'Synthetic identity version',
+        storageKey: crypto.randomUUID(),
+      })),
+    });
     const identityPage = await p.a.get('/api/v1/identity/documents');
-    const identityNext = await p.a.get('/api/v1/identity/documents').query({ cursor: identityPage.body.meta.nextCursor });
+    const identityNext = await p.a
+      .get('/api/v1/identity/documents')
+      .query({ cursor: identityPage.body.meta.nextCursor });
     expect(identityPage.body.data).toHaveLength(100);
     expect(identityNext.body.data).toHaveLength(3);
-    expect(identityNext.body.meta).toMatchObject({ total: 103, hasMore: false, summary: { current: 103, authenticated: 103 } });
+    expect(identityNext.body.meta).toMatchObject({
+      total: 103,
+      hasMore: false,
+      summary: { current: 103, authenticated: 103 },
+    });
   });
   it('registers, verifies and logs in without exposing password or OTP', async () => {
     const p = await applicant();
@@ -1746,54 +2308,115 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
     });
   });
   it('rejects booking after identity rejection without taking capacity, but accepts a valid alternative passport', async () => {
-    const p = await readyApplicant(), window = await availability(p.blueprintId);
+    const p = await readyApplicant(),
+      window = await availability(p.blueprintId);
     expect((await eligibility(p.id)).eligible).toBe(true);
     const admin = await adminSession();
-    expect((await post(admin, `/admin/documents/${p.identityId}/reviews`, {
-      outcome: 'REJECTED', method: 'MANUAL', reason: 'The identity image cannot be verified; submit a clear replacement.',
-    })).status).toBe(201);
+    expect(
+      (
+        await post(admin, `/admin/documents/${p.identityId}/reviews`, {
+          outcome: 'REJECTED',
+          method: 'MANUAL',
+          reason: 'The identity image cannot be verified; submit a clear replacement.',
+        })
+      ).status,
+    ).toBe(201);
     const readiness = await p.a.get('/api/v1/assessments/eligibility');
-    expect(readiness.body.data).toMatchObject({ eligible: false, reasons: ['IDENTITY_REJECTED'], identityRecovery: { documentId: p.identityId } });
+    expect(readiness.body.data).toMatchObject({
+      eligible: false,
+      reasons: ['IDENTITY_REJECTED'],
+      identityRecovery: { documentId: p.identityId },
+    });
     const slots = await p.a.get(`/api/v1/assessments/available-slots?blueprintId=${p.blueprintId}`);
     expect(slots.status).toBe(409);
-    const blocked = await p.a.post('/api/v1/assessments/bookings').set('X-CSRF-Token', await csrf(p.a))
-      .set('Idempotency-Key', 'rejected-identity-booking').send({ slotId: window.slots[0]!.id });
+    const blocked = await p.a
+      .post('/api/v1/assessments/bookings')
+      .set('X-CSRF-Token', await csrf(p.a))
+      .set('Idempotency-Key', 'rejected-identity-booking')
+      .send({ slotId: window.slots[0]!.id });
     expect(blocked.status).toBe(409);
     expect(blocked.body.error.code).toBe('ASSESSMENT_NOT_ELIGIBLE');
     expect(blocked.body.error.message).toContain('identity document was rejected');
     expect(await prisma.assessmentBooking.count({ where: { applicantId: p.id } })).toBe(0);
-    expect(await prisma.assessmentBooking.count({ where: { slotId: window.slots[0]!.id } })).toBe(0);
-    const passport = await p.a.post('/api/v1/identity/documents').set('X-CSRF-Token', await csrf(p.a))
-      .field('category', 'PASSPORT').attach('file', pdf, { filename: 'passport.pdf', contentType: 'application/pdf' });
-    expect(passport.status).toBe(201); await scanDocument(passport.body.data.id);
+    expect(await prisma.assessmentBooking.count({ where: { slotId: window.slots[0]!.id } })).toBe(
+      0,
+    );
+    const passport = await p.a
+      .post('/api/v1/identity/documents')
+      .set('X-CSRF-Token', await csrf(p.a))
+      .field('category', 'PASSPORT')
+      .attach('file', pdf, { filename: 'passport.pdf', contentType: 'application/pdf' });
+    expect(passport.status).toBe(201);
+    await scanDocument(passport.body.data.id);
     expect(await eligibility(p.id)).toMatchObject({ eligible: true, identityRecovery: null });
     const booked = await createBooking(p.id, window.slots[0]!.id, 'valid-alternative-passport');
     expect(booked.status).toBe('SCHEDULED');
-    expect((await prisma.document.findUniqueOrThrow({ where: { id: p.identityId } })).status).toBe('REJECTED');
+    expect((await prisma.document.findUniqueOrThrow({ where: { id: p.identityId } })).status).toBe(
+      'REJECTED',
+    );
     const stranger = await applicant();
-    expect((await stranger.a.get(`/api/v1/documents/${p.identityId}/verification`)).status).toBe(404);
-    expect((await stranger.a.get('/api/v1/assessments/eligibility')).body.data.identityRecovery).toBeNull();
+    expect((await stranger.a.get(`/api/v1/documents/${p.identityId}/verification`)).status).toBe(
+      404,
+    );
+    expect(
+      (await stranger.a.get('/api/v1/assessments/eligibility')).body.data.identityRecovery,
+    ).toBeNull();
   });
   it('retains a booking after identity rejection and restores preflight/start after a clean replacement', async () => {
     const { p, booking, attemptId } = await interactionFixture();
     const admin = await adminSession();
     const reason = 'The ID details are unreadable. Upload a legible replacement.';
-    expect((await post(admin, `/admin/documents/${p.identityId}/reviews`, { outcome: 'REJECTED', method: 'MANUAL', reason })).status).toBe(201);
+    expect(
+      (
+        await post(admin, `/admin/documents/${p.identityId}/reviews`, {
+          outcome: 'REJECTED',
+          method: 'MANUAL',
+          reason,
+        })
+      ).status,
+    ).toBe(201);
     const preflight = await p.a.get(`/api/v1/assessments/${booking.id}/preflight`);
-    expect(preflight.body.data).toMatchObject({ canStart: false, identityRecovery: { documentId: p.identityId } });
-    expect(preflight.body.data.blockingReasons.join(' ')).toContain('identity document was rejected');
-    expect((await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.error.code).toBe('IDENTITY_REJECTED');
-    expect((await post(p.a, `/assessments/attempts/${attemptId}/start`, {})).body.error.code).toBe('IDENTITY_REJECTED');
-    expect((await prisma.assessmentBooking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('SCHEDULED');
-    expect((await p.a.get('/api/v1/assessments/bookings')).body.data.some((item: { bookingId: string }) => item.bookingId === booking.id)).toBe(true);
-    const replacement = await p.a.post(`/api/v1/identity/documents/${p.identityId}/replace`).set('X-CSRF-Token', await csrf(p.a))
-      .field('category', 'NATIONAL_ID').attach('file', pdf, { filename: 'replacement-id.pdf', contentType: 'application/pdf' });
+    expect(preflight.body.data).toMatchObject({
+      canStart: false,
+      identityRecovery: { documentId: p.identityId },
+    });
+    expect(preflight.body.data.blockingReasons.join(' ')).toContain(
+      'identity document was rejected',
+    );
+    expect(
+      (await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.error.code,
+    ).toBe('IDENTITY_REJECTED');
+    expect((await post(p.a, `/assessments/attempts/${attemptId}/start`, {})).body.error.code).toBe(
+      'IDENTITY_REJECTED',
+    );
+    expect(
+      (await prisma.assessmentBooking.findUniqueOrThrow({ where: { id: booking.id } })).status,
+    ).toBe('SCHEDULED');
+    expect(
+      (await p.a.get('/api/v1/assessments/bookings')).body.data.some(
+        (item: { bookingId: string }) => item.bookingId === booking.id,
+      ),
+    ).toBe(true);
+    const replacement = await p.a
+      .post(`/api/v1/identity/documents/${p.identityId}/replace`)
+      .set('X-CSRF-Token', await csrf(p.a))
+      .field('category', 'NATIONAL_ID')
+      .attach('file', pdf, { filename: 'replacement-id.pdf', contentType: 'application/pdf' });
     expect(replacement.status).toBe(201);
-    expect(await eligibility(p.id)).toMatchObject({ eligible: false, reasons: ['IDENTITY_SUBMISSION_REQUIRED'], identityRecovery: null });
-    expect((await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.error.code).toBe('IDENTITY_SUBMISSION_REQUIRED');
+    expect(await eligibility(p.id)).toMatchObject({
+      eligible: false,
+      reasons: ['IDENTITY_SUBMISSION_REQUIRED'],
+      identityRecovery: null,
+    });
+    expect(
+      (await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.error.code,
+    ).toBe('IDENTITY_SUBMISSION_REQUIRED');
     await scanDocument(replacement.body.data.id);
     expect(await eligibility(p.id)).toMatchObject({ eligible: true, identityRecovery: null });
-    expect((await p.a.get(`/api/v1/assessments/${booking.id}/preflight`)).body.data).toMatchObject({ canStart: true, identityRecovery: null });
+    expect((await p.a.get(`/api/v1/assessments/${booking.id}/preflight`)).body.data).toMatchObject({
+      canStart: true,
+      identityRecovery: null,
+    });
     const history = await p.a.get(`/api/v1/documents/${p.identityId}/verification`);
     expect(history.status).toBe(200);
     expect(JSON.stringify(history.body.data)).toContain(reason);
@@ -1803,18 +2426,33 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
   });
   it('never uses an authenticated superseded identity while its replacement awaits scan or required human review', async () => {
     const { p, blueprint, input } = await targetFixture();
-    const strict = await prisma.assessmentBlueprint.create({ data: {
-      jobRoleId: blueprint.jobRoleId, frameworkId: blueprint.frameworkId, version: 100000 + ++sequence,
-      title: 'Identity authentication required', durationMinutes: 60, instructions: 'Verify identity first',
-      active: true, requiresAuthenticatedIdentity: true,
-    } });
-    await prisma.document.update({ where: { id: p.identityId }, data: { status: 'AUTHENTICATED' } });
+    const strict = await prisma.assessmentBlueprint.create({
+      data: {
+        jobRoleId: blueprint.jobRoleId,
+        frameworkId: blueprint.frameworkId,
+        version: 100000 + ++sequence,
+        title: 'Identity authentication required',
+        durationMinutes: 60,
+        instructions: 'Verify identity first',
+        active: true,
+        requiresAuthenticatedIdentity: true,
+      },
+    });
+    await prisma.document.update({
+      where: { id: p.identityId },
+      data: { status: 'AUTHENTICATED' },
+    });
     const target = await post(p.a, '/assessments/targets', input);
     expect(target.status).toBe(201);
-    const prepared = await post(p.a, `/assessments/targets/${target.body.data.id}/prepare`, { blueprintId: strict.id });
+    const prepared = await post(p.a, `/assessments/targets/${target.body.data.id}/prepare`, {
+      blueprintId: strict.id,
+    });
     expect(prepared.status).toBe(200);
-    const replacement = await p.a.post(`/api/v1/identity/documents/${p.identityId}/replace`).set('X-CSRF-Token', await csrf(p.a))
-      .field('category', 'NATIONAL_ID').attach('file', pdf, { filename: 'updated-id.pdf', contentType: 'application/pdf' });
+    const replacement = await p.a
+      .post(`/api/v1/identity/documents/${p.identityId}/replace`)
+      .set('X-CSRF-Token', await csrf(p.a))
+      .field('category', 'NATIONAL_ID')
+      .attach('file', pdf, { filename: 'updated-id.pdf', contentType: 'application/pdf' });
     expect(replacement.status).toBe(201);
     expect((await eligibility(p.id)).eligible).toBe(false);
     await scanDocument(replacement.body.data.id);
@@ -1822,17 +2460,35 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
     expect(readiness.eligible).toBe(false);
     expect(readiness.blueprints[0]!.reasons).toContain('IDENTITY_AUTHENTICATION_REQUIRED');
     const window = await availability(strict.id);
-    await expect(createBooking(p.id, window.slots[0]!.id, 'unverified-replacement')).rejects.toMatchObject({ code: 'ASSESSMENT_NOT_ELIGIBLE' });
-    await prisma.document.update({ where: { id: replacement.body.data.id }, data: { status: 'AUTHENTICATED' } });
+    await expect(
+      createBooking(p.id, window.slots[0]!.id, 'unverified-replacement'),
+    ).rejects.toMatchObject({ code: 'ASSESSMENT_NOT_ELIGIBLE' });
+    await prisma.document.update({
+      where: { id: replacement.body.data.id },
+      data: { status: 'AUTHENTICATED' },
+    });
     expect((await eligibility(p.id)).eligible).toBe(true);
     const booking = await createBooking(p.id, window.slots[0]!.id, 'verified-replacement');
-    await prisma.assessmentSlot.update({ where: { id: booking.slotId }, data: { startsAt: new Date(Date.now() - 60000), endsAt: new Date(Date.now() + 3600000) } });
-    await prisma.document.update({ where: { id: replacement.body.data.id }, data: { status: 'UNDER_REVIEW' } });
+    await prisma.assessmentSlot.update({
+      where: { id: booking.slotId },
+      data: { startsAt: new Date(Date.now() - 60000), endsAt: new Date(Date.now() + 3600000) },
+    });
+    await prisma.document.update({
+      where: { id: replacement.body.data.id },
+      data: { status: 'UNDER_REVIEW' },
+    });
     const preflight = await p.a.get(`/api/v1/assessments/${booking.id}/preflight`);
     expect(preflight.body.data.blockingReasons.join(' ')).toContain('needs human verification');
-    expect((await post(p.a, `/assessments/attempts/${prepared.body.data.id}/start`, {})).body.error.code).toBe('IDENTITY_AUTHENTICATION_REQUIRED');
-    await prisma.document.update({ where: { id: replacement.body.data.id }, data: { status: 'AUTHENTICATED' } });
-    expect((await post(p.a, `/assessments/attempts/${prepared.body.data.id}/start`, {})).status).toBe(200);
+    expect(
+      (await post(p.a, `/assessments/attempts/${prepared.body.data.id}/start`, {})).body.error.code,
+    ).toBe('IDENTITY_AUTHENTICATION_REQUIRED');
+    await prisma.document.update({
+      where: { id: replacement.body.data.id },
+      data: { status: 'AUTHENTICATED' },
+    });
+    expect(
+      (await post(p.a, `/assessments/attempts/${prepared.body.data.id}/start`, {})).status,
+    ).toBe(200);
   });
   it('completes the HTTP registration-to-booking journey with an outbox confirmation', async () => {
     const p = await readyApplicant(),
@@ -3125,6 +3781,7 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
       ).toBe('SCHEDULED');
       return {
         action: 'COMPLETE',
+        responseKind: 'RELEVANT',
         message: 'Your final confirmed answer has been recorded.',
         evaluations: input.requirements.map((r) => ({
           competencyId: r.competencyId,
@@ -3190,12 +3847,12 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
     );
     vi.mocked(interviewer.invoke).mockResolvedValue({
       action: 'COMPLETE',
-      responseKind: 'PROCESS_QUESTION',
+      responseKind: 'UNRELATED',
       message: 'An answer must not be disclosed.',
       evaluations: [],
     });
     const second = await answer(p.a, session.id, session.currentPromptId, 'unrelated-two', {
-      text: 'Why are you asking again?',
+      text: 'Still unrelated gibberish xyz.',
     });
     expect(second.status).toBe(200);
     session = second.body.data;
@@ -3222,7 +3879,7 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
     expect(await prisma.assessmentResponse.count({ where: { sessionId: session.id } })).toBe(4);
     expect(vi.mocked(interviewer.invoke)).toHaveBeenCalledTimes(2);
   });
-  it('explains a process question once and retains substantive evidence when the rest is skipped', async () => {
+  it('handles process assistance without spending technical followups and retains evidence on skip', async () => {
     const { p, booking } = await interactionFixture();
     let session = (await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.data;
     vi.mocked(interviewer.invoke).mockResolvedValueOnce({
@@ -3236,9 +3893,11 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
         text: 'Why is the question repeated?',
       })
     ).body.data;
-    expect(session.messages.at(-1).text).toContain('I asked again because');
+    expect(session.messages.at(-1).text).toContain('review and confirm');
+    expect(session.progress.completedScenarios).toBe(0);
     vi.mocked(interviewer.invoke).mockImplementation(async (input: InterviewInput) => {
-      expect(input.forceComplete || input.clarificationUsed).toBe(true);
+      expect(input.forceComplete || input.followups === 0).toBe(true);
+      expect(input.clarificationUsed).toBe(false);
       return {
         action: 'COMPLETE',
         responseKind: 'RELEVANT',
@@ -3285,6 +3944,433 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
     expect(
       report.body.data.competencies.filter((c: { score: number }) => c.score === 75),
     ).toHaveLength(2);
+  });
+  it('preserves the technical question and both budgets across repeated ordinary assistance', async () => {
+    const { p, booking } = await interactionFixture();
+    let session = (await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.data;
+    vi.mocked(interviewer.invoke).mockResolvedValueOnce({
+      action: 'FOLLOW_UP',
+      responseKind: 'UNRELATED',
+      message: 'This unrelated answer needs clarification.',
+      evaluations: [],
+    });
+    session = (
+      await answer(p.a, session.id, session.currentPromptId, 'unrelated-before-help', {
+        text: 'xyzzzz',
+      })
+    ).body.data;
+    const technicalQuestion =
+      'What measurement would distinguish a sensor fault from a controller fault?';
+    vi.mocked(interviewer.invoke).mockResolvedValueOnce({
+      action: 'FOLLOW_UP',
+      responseKind: 'RELEVANT',
+      message: technicalQuestion,
+      evaluations: [],
+    });
+    session = (
+      await answer(p.a, session.id, session.currentPromptId, 'technical-before-help', {
+        text: 'I would isolate safely and compare the logs with the approved diagram.',
+      })
+    ).body.data;
+    const requests = [
+      ['REPEAT_REQUEST', 'Can you repeat that?'],
+      ['REPEAT_REQUEST', 'Please read it again.'],
+      ['CLARIFICATION_REQUEST', 'Can you use simpler wording?'],
+      ['TIME_REQUEST', 'How much time remains?'],
+      ['TIME_REQUEST', 'When does this end?'],
+      ['PROCESS_QUESTION', 'How do I submit my dictated answer?'],
+    ] as const;
+    for (const [index, [responseKind, text]] of requests.entries()) {
+      vi.mocked(interviewer.invoke).mockImplementationOnce(async (input) => {
+        expect(input.followups).toBe(1);
+        expect(input.clarificationUsed).toBe(true);
+        expect(input.technicalPrompt).toBe(technicalQuestion);
+        return {
+          action: 'FOLLOW_UP',
+          responseKind,
+          message: 'Describe which measurement helps distinguish the two possible faults.',
+          evaluations: [],
+        };
+      });
+      const result = await answer(p.a, session.id, session.currentPromptId, `assistance-${index}`, {
+        text,
+      });
+      expect(result.status).toBe(200);
+      session = result.body.data;
+      expect(session.progress.completedScenarios).toBe(0);
+      const workflow = (await assessmentGraph.getState(graphConfig(session.id))).values
+        .workflow as Workflow;
+      expect(workflow.followups).toBe(1);
+      expect(workflow.clarificationUsed).toBe(true);
+      expect(workflow.relevantSeen).toBe(true);
+      expect(workflow.evaluation).toEqual([]);
+      if (responseKind === 'REPEAT_REQUEST')
+        expect(session.messages.at(-1).text).toBe(technicalQuestion);
+      if (responseKind === 'TIME_REQUEST')
+        expect(session.messages.at(-1).text).toMatch(
+          /You have \d+ minutes and \d+ seconds remaining/,
+        );
+      if (responseKind === 'CLARIFICATION_REQUEST')
+        expect(session.messages.at(-1).text).toContain('which measurement');
+      if (responseKind === 'PROCESS_QUESTION')
+        expect(session.messages.at(-1).text).toContain('review and confirm');
+      expect(session.messages.at(-1).text).not.toContain('I asked again because');
+    }
+    vi.mocked(interviewer.invoke).mockImplementationOnce(async (input) => ({
+      action: 'COMPLETE',
+      responseKind: 'RELEVANT',
+      message: 'The confirmed evidence is ready for review.',
+      evaluations: input.requirements.map((r) => ({
+        competencyId: r.competencyId,
+        score: 75,
+        evidence: 'The applicant safely compares signal readings against the approved diagram.',
+      })),
+    }));
+    const final = await answer(p.a, session.id, session.currentPromptId, 'technical-after-help', {
+      text: 'Compare the sensor output with the controller input using the approved safe test.',
+    });
+    expect(final.status).toBe(200);
+    expect(final.body.data.progress.completedScenarios).toBe(1);
+  });
+  it('keeps all scenarios completable after assistance exceeds the old total response budget', async () => {
+    const { p, booking } = await interactionFixture();
+    let session = (await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.data;
+    let expectedResponses = 0;
+    const readWorkflow = async () =>
+      (await assessmentGraph.getState(graphConfig(session.id))).values.workflow as Workflow;
+    const submit = async (key: string, text: string) => {
+      const result = await answer(p.a, session.id, session.currentPromptId, key, { text });
+      expect(result.status).toBe(200);
+      session = result.body.data;
+      expectedResponses++;
+    };
+    for (let scenario = 0; scenario < 3; scenario++) {
+      if (scenario === 0) {
+        vi.mocked(interviewer.invoke).mockResolvedValueOnce({
+          action: 'FOLLOW_UP',
+          responseKind: 'UNRELATED',
+          message: 'Please address the technical scenario.',
+          evaluations: [],
+        });
+        await submit('phase1-unrelated', 'xyzzzz');
+      }
+      vi.mocked(interviewer.invoke).mockResolvedValueOnce({
+        action: 'FOLLOW_UP',
+        responseKind: 'RELEVANT',
+        message: 'Which measurement would distinguish the controller input from the sensor output?',
+        evaluations: [],
+      });
+      await submit(
+        `phase1-technical-${scenario}`,
+        'I would isolate safely and inspect the logs against the approved drawing.',
+      );
+      const before = await readWorkflow();
+      expect(before.followups).toBe(1);
+      const kinds = [
+        'REPEAT_REQUEST',
+        'TIME_REQUEST',
+        'PROCESS_QUESTION',
+        'CLARIFICATION_REQUEST',
+      ] as const;
+      const texts = [
+        'Can you repeat that?',
+        'How much time remains?',
+        'How do I submit my answer?',
+        'Can you use simpler wording?',
+      ];
+      for (let i = 0; i < 12; i++) {
+        const responseKind = kinds[i % kinds.length]!;
+        vi.mocked(interviewer.invoke).mockResolvedValueOnce({
+          action: 'FOLLOW_UP',
+          responseKind,
+          message:
+            responseKind === 'CLARIFICATION_REQUEST'
+              ? 'Which reading helps distinguish the two possible faults?'
+              : 'The backend supplies the operational assistance text.',
+          evaluations: [],
+        });
+        const prompt = session.currentPromptId,
+          key = `phase1-help-${scenario}-${i}`,
+          text = texts[i % texts.length]!;
+        await submit(key, text);
+        const after = await readWorkflow();
+        expect(after.cursor).toBe(scenario);
+        expect(after.followups).toBe(before.followups);
+        expect(after.clarificationUsed).toBe(before.clarificationUsed);
+        expect(after.relevantSeen).toBe(before.relevantSeen);
+        expect(after.technicalPrompt).toBe(before.technicalPrompt);
+        expect(after.evaluation).toEqual(before.evaluation);
+        expect(session.hasPendingResponse).toBe(false);
+        if (responseKind === 'REPEAT_REQUEST')
+          expect(session.messages.at(-1).text).toBe(before.technicalPrompt);
+        if (responseKind === 'TIME_REQUEST')
+          expect(session.messages.at(-1).text).toMatch(
+            /You have \d+ minutes and \d+ seconds remaining/,
+          );
+        if (responseKind === 'PROCESS_QUESTION')
+          expect(session.messages.at(-1).text).toContain('review and confirm');
+        if (i === 0) {
+          const calls = vi.mocked(interviewer.invoke).mock.calls.length;
+          const retry = await answer(p.a, session.id, prompt, key, { text });
+          expect(retry.status).toBe(200);
+          expect(retry.body.data.messages).toEqual(session.messages);
+          expect(vi.mocked(interviewer.invoke).mock.calls.length).toBe(calls);
+        }
+        expect(await prisma.assessmentResponse.count({ where: { sessionId: session.id } })).toBe(
+          expectedResponses,
+        );
+      }
+      vi.mocked(interviewer.invoke).mockImplementationOnce(async (input) => {
+        expect(input.followups).toBe(1);
+        return {
+          action: 'COMPLETE',
+          responseKind: 'RELEVANT',
+          message: 'Your technical evidence is ready for review.',
+          evaluations: input.requirements.map((r) => ({
+            competencyId: r.competencyId,
+            score: 75,
+            evidence:
+              'The confirmed answer safely compares the sensor output with the controller input.',
+          })),
+        };
+      });
+      await submit(
+        `phase1-final-${scenario}`,
+        'Compare sensor output with controller input using the authorised safe test.',
+      );
+      expect(session.progress.completedScenarios).toBe(scenario + 1);
+    }
+    expect(session.status).toBe('AWAITING_REVIEW');
+    expect(expectedResponses).toBe(43);
+    expect(
+      await prisma.assessmentConversationMessage.count({
+        where: { sessionId: session.id, role: 'APPLICANT' },
+      }),
+    ).toBe(expectedResponses);
+    const report = await p.a.get(`/api/v1/assessment-sessions/${session.id}/results`);
+    expect(report.body.data.provisional).toBe(true);
+    expect(report.body.data.competencies.map((r: { score: number }) => r.score)).toEqual([
+      75, 75, 75,
+    ]);
+  }, 30000);
+  it('rate-limits requests independently without accepting, scoring or advancing an answer', async () => {
+    const { p, booking } = await interactionFixture();
+    const session = (await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.data;
+    const before = (await assessmentGraph.getState(graphConfig(session.id))).values.workflow;
+    const now = Date.now(),
+      window = Math.floor(now / 3600000);
+    const key = verifier(`assessment-response-abuse:${p.id}:${window}`);
+    await prisma.rateLimitBucket.create({
+      data: { key, count: 600, expiresAt: new Date((window + 1) * 3600000) },
+    });
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      const calls = vi.mocked(interviewer.invoke).mock.calls.length;
+      const blocked = await answer(p.a, session.id, session.currentPromptId, 'phase1-rate-limited');
+      expect(blocked.status).toBe(429);
+      expect(blocked.body.error.code).toBe('RATE_LIMITED');
+      expect(blocked.headers['retry-after']).toBeTruthy();
+      expect(vi.mocked(interviewer.invoke).mock.calls.length).toBe(calls);
+      expect(await prisma.assessmentResponse.count({ where: { sessionId: session.id } })).toBe(0);
+      expect((await assessmentGraph.getState(graphConfig(session.id))).values.workflow).toEqual(
+        before,
+      );
+      expect(
+        await prisma.assessmentInteractionSession.findUnique({ where: { id: session.id } }),
+      ).toMatchObject({ status: 'ACTIVE', pendingResponseId: null, evaluation: null });
+      await prisma.rateLimitBucket.delete({ where: { key } });
+      expect(
+        (await answer(p.a, session.id, session.currentPromptId, 'phase1-rate-limited')).status,
+      ).toBe(200);
+      expect(await prisma.assessmentResponse.count({ where: { sessionId: session.id } })).toBe(1);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+  it('recovers the same saved assistance answer through the real adapter after invalid model output', async () => {
+    const { p, booking } = await interactionFixture();
+    const session = (await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.data;
+    vi.mocked(interviewer.invoke).mockImplementation((input) => invokeInterviewAdapter(input));
+    let valid = false;
+    const fetcher = vi.fn(async () =>
+      Response.json({
+        choices: [
+          {
+            finish_reason: 'stop',
+            message: {
+              content: JSON.stringify({
+                action: 'FOLLOW_UP',
+                responseKind: valid ? 'REPEAT_REQUEST' : 'UNSUPPORTED',
+                message: '',
+                evaluations: [],
+              }),
+            },
+          },
+        ],
+      }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      const text = 'Can you repeat that?',
+        key = 'phase1-recover-repeat';
+      const failed = await answer(p.a, session.id, session.currentPromptId, key, { text });
+      expect(failed.status).toBe(503);
+      expect(failed.body.error.code).toBe('AI_PROVIDER_RESPONSE_INVALID');
+      const saved = await prisma.assessmentResponse.findUniqueOrThrow({
+        where: { sessionId_idempotencyKey: { sessionId: session.id, idempotencyKey: key } },
+      });
+      expect(saved.confirmedText).toBe(text);
+      expect(saved.processedAt).toBeNull();
+      expect(
+        await prisma.assessmentInteractionSession.findUnique({ where: { id: session.id } }),
+      ).toMatchObject({ status: 'INTERRUPTED', pendingResponseId: saved.id, evaluation: null });
+      valid = true;
+      const retry = await answer(p.a, session.id, session.currentPromptId, key, { text });
+      expect(retry.status).toBe(200);
+      expect(retry.body.data).toMatchObject({
+        status: 'ACTIVE',
+        hasPendingResponse: false,
+        progress: { completedScenarios: 0 },
+      });
+      const workflow = (await assessmentGraph.getState(graphConfig(session.id))).values
+        .workflow as Workflow;
+      expect(retry.body.data.messages.at(-1).text).toBe(workflow.technicalPrompt);
+      expect(workflow.followups).toBe(0);
+      expect(workflow.clarificationUsed).toBe(false);
+      expect(workflow.evaluation).toEqual([]);
+      const replay = await answer(p.a, session.id, session.currentPromptId, key, { text });
+      expect(replay.status).toBe(200);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(await prisma.assessmentResponse.count({ where: { sessionId: session.id } })).toBe(1);
+      expect(
+        await prisma.assessmentConversationMessage.count({
+          where: { sessionId: session.id, role: 'APPLICANT' },
+        }),
+      ).toBe(1);
+      expect(
+        (await prisma.assessmentResponse.findUniqueOrThrow({ where: { id: saved.id } }))
+          .processedAt,
+      ).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('preserves the answer and technical limit across adapter failures and resumes without duplicate advancement', async () => {
+    const { p, booking } = await interactionFixture();
+    let session = (await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.data;
+    vi.mocked(interviewer.invoke).mockImplementation((input) => invokeInterviewAdapter(input));
+    let phase: 'followup' | 'over-limit' | 'bad-id' | 'complete' = 'followup';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string | URL | Request, options?: RequestInit) => {
+        const input = JSON.parse(
+          JSON.parse(String(options!.body)).messages[1].content,
+        ) as InterviewInput;
+        return Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  action: phase === 'followup' || phase === 'over-limit' ? 'FOLLOW_UP' : 'COMPLETE',
+                  responseKind: 'RELEVANT',
+                  message: 'What measurement would distinguish these faults safely?',
+                  evaluations:
+                    phase === 'followup' || phase === 'over-limit'
+                      ? []
+                      : input.requirements.map((r) => ({
+                          competencyId:
+                            phase === 'bad-id'
+                              ? '33333333-3333-4333-8333-333333333333'
+                              : r.competencyId,
+                          score: 75,
+                          evidence:
+                            'The confirmed technical answer explains safe measurements and fault isolation.',
+                        })),
+                }),
+              },
+            },
+          ],
+        });
+      }),
+    );
+    try {
+      const first = await answer(
+        p.a,
+        session.id,
+        session.currentPromptId,
+        'phase1-first-technical',
+      );
+      expect(first.status).toBe(200);
+      session = first.body.data;
+      phase = 'over-limit';
+      const failed = await answer(
+        p.a,
+        session.id,
+        session.currentPromptId,
+        'phase1-final-technical',
+      );
+      expect(failed.status).toBe(503);
+      expect(failed.body.error.code).toBe('AI_PROVIDER_RESPONSE_INVALID');
+      expect(
+        (await assessmentGraph.getState(graphConfig(session.id))).values.workflow,
+      ).toMatchObject({ cursor: 0, followups: 1, evaluation: [] });
+      expect(
+        (await p.a.get(`/api/v1/assessment-sessions/${session.id}`)).body.data.messages,
+      ).toEqual(session.messages);
+      phase = 'bad-id';
+      const invalid = await post(p.a, `/assessment-sessions/${session.id}/resume`, {
+        devices: preflightInput.devices,
+      });
+      expect(invalid.status).toBe(503);
+      expect(invalid.body.error.code).toBe('AI_PROVIDER_RESPONSE_INVALID');
+      expect(await prisma.assessmentResponse.count({ where: { sessionId: session.id } })).toBe(2);
+      phase = 'complete';
+      const resumed = await post(p.a, `/assessment-sessions/${session.id}/resume`, {
+        devices: preflightInput.devices,
+      });
+      expect(resumed.status).toBe(200);
+      expect(resumed.body.data.progress.completedScenarios).toBe(1);
+      expect(await prisma.assessmentResponse.count({ where: { sessionId: session.id } })).toBe(2);
+      expect(
+        await prisma.assessmentConversationMessage.count({
+          where: { sessionId: session.id, role: 'APPLICANT' },
+        }),
+      ).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('rejects unclassified output without scoring and resumes the same saved answer safely', async () => {
+    const { p, booking } = await interactionFixture();
+    const session = (await post(p.a, `/assessments/${booking.id}/start`, preflightInput)).body.data;
+    vi.mocked(interviewer.invoke).mockResolvedValueOnce({
+      action: 'FOLLOW_UP',
+      message: 'This has no response classification.',
+      evaluations: [],
+    } as unknown as InterviewOutput);
+    const result = await answer(p.a, session.id, session.currentPromptId, 'unclassified-answer', {
+      text: 'Unclassified evidence must never default to relevant.',
+    });
+    expect(result.status).toBe(503);
+    expect(result.body.error.code).toBe('AI_PROVIDER_RESPONSE_INVALID');
+    const saved = await prisma.assessmentInteractionSession.findUniqueOrThrow({
+      where: { id: session.id },
+    });
+    expect(saved.status).toBe('INTERRUPTED');
+    expect(saved.evaluation).toBeNull();
+    expect(await prisma.assessmentResponse.count({ where: { sessionId: session.id } })).toBe(1);
+    vi.mocked(interviewer.invoke).mockResolvedValueOnce({
+      action: 'FOLLOW_UP',
+      responseKind: 'UNRELATED',
+      message: 'Please address the current scenario.',
+      evaluations: [],
+    });
+    const resumed = await post(p.a, `/assessment-sessions/${session.id}/resume`, {
+      devices: preflightInput.devices,
+    });
+    expect(resumed.status).toBe(200);
+    expect(resumed.body.data.progress.completedScenarios).toBe(0);
+    expect(await prisma.assessmentResponse.count({ where: { sessionId: session.id } })).toBe(1);
   });
   it('records final transcripts and corrections and prevents cross-applicant session access', async () => {
     const { p, booking } = await interactionFixture();
@@ -3353,6 +4439,58 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
       ).status,
     ).toBe(404);
     expect((await request(server).get(`/api/v1/assessment-sessions/${s.id}`)).status).toBe(401);
+  });
+  it('speaks only owned question text and fixed preflight samples with private WAV responses', async () => {
+    const { p, booking } = await interactionFixture();
+    const audio = Buffer.alloc(46);
+    audio.write('RIFF');
+    audio.write('WAVE', 8);
+    const synthesize = vi.spyOn(speechProviders, 'synthesize').mockResolvedValue(audio);
+    const sample = await post(p.a, '/assessment-sessions/speech/test', { bookingId: booking.id });
+    expect(sample.status).toBe(200);
+    expect(sample.headers['content-type']).toContain('audio/wav');
+    expect(sample.headers['cache-control']).toBe('no-store');
+    expect(synthesize).toHaveBeenCalledWith(expect.stringContaining('speaker check'));
+    expect(
+      await prisma.assessmentInteractionSession.count({ where: { bookingId: booking.id } }),
+    ).toBe(0);
+    const other = await applicant();
+    expect(
+      (await post(other.a, '/assessment-sessions/speech/test', { bookingId: booking.id })).status,
+    ).toBe(404);
+    expect(
+      (
+        await post(p.a, '/assessment-sessions/speech/test', {
+          bookingId: booking.id,
+          text: 'Arbitrary input',
+        })
+      ).status,
+    ).toBe(422);
+    const start = await post(p.a, `/assessments/${booking.id}/start`, preflightInput);
+    const session = start.body.data;
+    const oldProvider = env.TTS_PROVIDER;
+    env.TTS_PROVIDER = 'compatible';
+    try {
+      const question = await post(p.a, `/assessment-sessions/${session.id}/speech/synthesize`, {
+        messageId: session.currentPromptId,
+      });
+      expect(question.status).toBe(200);
+      expect(question.headers['cache-control']).toBe('no-store');
+      expect(synthesize).toHaveBeenLastCalledWith(
+        session.messages.find((m: { id: string }) => m.id === session.currentPromptId).text,
+      );
+      const calls = synthesize.mock.calls.length;
+      expect(
+        (
+          await post(other.a, `/assessment-sessions/${session.id}/speech/synthesize`, {
+            messageId: session.currentPromptId,
+          })
+        ).status,
+      ).toBe(404);
+      expect(synthesize).toHaveBeenCalledTimes(calls);
+    } finally {
+      env.TTS_PROVIDER = oldProvider;
+    }
   });
   it('resumes interrupted graph checkpoints without duplicating the confirmed response', async () => {
     const { p, booking } = await interactionFixture();
@@ -3734,38 +4872,73 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
   it('abandons a prepared target, cancels its future booking and permits a replacement while preserving history', async () => {
     const { p, booking, attemptId } = await interactionFixture({}, false);
     const original = await prisma.assessmentTarget.findUniqueOrThrow({
-      where: { id: booking.targetId! }, include: { industries: true },
+      where: { id: booking.targetId! },
+      include: { industries: true },
     });
     const reason = 'Choose another engineering career before starting';
-    const abandoned = await post(p.a, `/assessments/targets/${booking.targetId}/abandon`, { reason });
+    const abandoned = await post(p.a, `/assessments/targets/${booking.targetId}/abandon`, {
+      reason,
+    });
     expect(abandoned.status).toBe(200);
     expect(abandoned.body.data).toEqual({ id: booking.targetId, status: 'ABANDONED' });
     const cancelled = await prisma.assessmentBooking.findUniqueOrThrow({
-      where: { id: booking.id }, include: { events: true },
+      where: { id: booking.id },
+      include: { events: true },
     });
     expect(cancelled.status).toBe('CANCELLED');
-    expect(cancelled.events.some(event => event.action === 'ABANDONED' && event.reason === reason)).toBe(true);
+    expect(
+      cancelled.events.some((event) => event.action === 'ABANDONED' && event.reason === reason),
+    ).toBe(true);
     expect(await prisma.assessmentAttempt.findUnique({ where: { id: attemptId } })).not.toBeNull();
-    expect((await post(p.a, `/assessments/targets/${booking.targetId}/abandon`, { reason })).status).toBe(200);
-    expect(await prisma.assessmentBookingEvent.count({ where: { bookingId: booking.id, action: 'ABANDONED' } })).toBe(1);
+    expect(
+      (await post(p.a, `/assessments/targets/${booking.targetId}/abandon`, { reason })).status,
+    ).toBe(200);
+    expect(
+      await prisma.assessmentBookingEvent.count({
+        where: { bookingId: booking.id, action: 'ABANDONED' },
+      }),
+    ).toBe(1);
     const replacement = await post(p.a, '/assessments/targets', {
-      jobRoleId: original.jobRoleId, industryIds: original.industries.map(link => link.industryId), companyIds: [], qualificationIds: [],
+      jobRoleId: original.jobRoleId,
+      industryIds: original.industries.map((link) => link.industryId),
+      companyIds: [],
+      qualificationIds: [],
     });
     expect(replacement.status).toBe(201);
     expect(replacement.body.data.id).not.toBe(original.id);
     const history = await p.a.get('/api/v1/assessments/targets?limit=100');
-    expect(history.body.data.some((target: { id: string; status: string }) => target.id === original.id && target.status === 'ABANDONED')).toBe(true);
+    expect(
+      history.body.data.some(
+        (target: { id: string; status: string }) =>
+          target.id === original.id && target.status === 'ABANDONED',
+      ),
+    ).toBe(true);
   });
   it('rejects invalid, foreign and late prepared-target recovery without cancelling the booking', async () => {
     const { p, booking } = await interactionFixture();
-    expect((await post(p.a, `/assessments/targets/${booking.targetId}/abandon`, { reason: ' ' })).status).toBe(422);
+    expect(
+      (await post(p.a, `/assessments/targets/${booking.targetId}/abandon`, { reason: ' ' })).status,
+    ).toBe(422);
     const stranger = await applicant();
-    expect((await post(stranger.a, `/assessments/targets/${booking.targetId}/abandon`, { reason: 'Change this career target' })).status).toBe(404);
-    const late = await post(p.a, `/assessments/targets/${booking.targetId}/abandon`, { reason: 'Change this career target' });
+    expect(
+      (
+        await post(stranger.a, `/assessments/targets/${booking.targetId}/abandon`, {
+          reason: 'Change this career target',
+        })
+      ).status,
+    ).toBe(404);
+    const late = await post(p.a, `/assessments/targets/${booking.targetId}/abandon`, {
+      reason: 'Change this career target',
+    });
     expect(late.status).toBe(409);
     expect(late.body.error.code).toBe('CANCELLATION_WINDOW_CLOSED');
-    expect((await prisma.assessmentTarget.findUniqueOrThrow({ where: { id: booking.targetId! } })).status).toBe('PREPARED');
-    expect((await prisma.assessmentBooking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('SCHEDULED');
+    expect(
+      (await prisma.assessmentTarget.findUniqueOrThrow({ where: { id: booking.targetId! } }))
+        .status,
+    ).toBe('PREPARED');
+    expect(
+      (await prisma.assessmentBooking.findUniqueOrThrow({ where: { id: booking.id } })).status,
+    ).toBe('SCHEDULED');
   });
   it('requires an administrator to abandon an active assessment and preserves its history', async () => {
     const { p, booking } = await interactionFixture();
@@ -3833,11 +5006,13 @@ suite('PostgreSQL-backed authentication, onboarding and booking', () => {
       input.followups < 3
         ? {
             action: 'FOLLOW_UP',
+            responseKind: 'RELEVANT',
             message: 'Explain the evidence supporting that engineering decision.',
             evaluations: [],
           }
         : {
             action: 'COMPLETE',
+            responseKind: 'RELEVANT',
             message: 'Your technical evidence has been recorded.',
             evaluations: input.requirements.map((r) => ({
               competencyId: r.competencyId,

@@ -8,6 +8,7 @@ export const profileSchema = z
       .string()
       .regex(/^[A-Z]{2}$/)
       .optional(),
+    currentlyStudying: z.boolean().nullable().optional(),
     discipline: z.string().trim().min(2).max(150).optional(),
   })
   .strict();

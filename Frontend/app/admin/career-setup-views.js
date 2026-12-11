@@ -58,7 +58,7 @@ export function newSetup() {
       },
       scenarios: { rows: [newScenario()] },
       availability: {
-        mode: "scheduled",
+        mode: "on-demand",
         requiresSupervision: false,
         requiresEquipment: false,
         onDemandCapacity: "1",

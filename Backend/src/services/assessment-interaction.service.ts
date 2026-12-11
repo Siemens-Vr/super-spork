@@ -421,6 +421,7 @@ async function runSession(applicantId: string, id: string) {
           requiredScore: r.requiredScore,
           weight: r.weight,
         })),
+        endsAt: s.booking.slot.endsAt.toISOString(),
         context: {
           career: snapshot.career,
           industries: snapshot.industries,
@@ -450,6 +451,7 @@ async function runSession(applicantId: string, id: string) {
             : {
                 workflow: {
                   ...w,
+                  endsAt: s.booking.slot.endsAt.toISOString(),
                   response: {
                     id: pending.id,
                     text: pending.confirmedText,
@@ -642,14 +644,10 @@ export async function respond(
           },
         });
     }
-    const scenarios = z.array(frozenScenarioSchema).parse(s.scenarios);
-    const budget = scenarios.reduce((sum, scenario) => sum + 2 + scenario.maxFollowups, 0);
-    requireCondition(
-      (await tx.assessmentResponse.count({ where: { sessionId: id } })) < budget,
-      409,
-      'RESPONSE_BUDGET_EXHAUSTED',
-      'The approved assessment answer budget has been reached',
-    );
+    // Technical opportunities are bounded by the graph's per-scenario follow-up
+    // and unrelated-response rules. Counting all saved responses here would also
+    // spend those opportunities on ordinary assistance. The route independently
+    // rate-limits requests without scoring or advancing the assessment.
     const response = await tx.assessmentResponse.create({
       data: {
         sessionId: id,
@@ -768,6 +766,13 @@ export async function transcribeAudio(applicantId: string, id: string, buffer: B
   } finally {
     buffer.fill(0);
   }
+}
+export async function speakerTest(applicantId: string, bookingId: string) {
+  // Verify ownership without starting an interview or accepting arbitrary synthesis text.
+  await preflight(applicantId, bookingId);
+  return speechProviders.synthesize(
+    'Welcome to your assessment. This is your speaker check. You will hear each question and can read the same text on screen.',
+  );
 }
 export async function synthesize(applicantId: string, id: string, messageId: string) {
   const s = await ownedSession(applicantId, id);

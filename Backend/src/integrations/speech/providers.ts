@@ -149,7 +149,16 @@ export const speechProviders = {
         'TTS_UNAVAILABLE',
         'Speech playback is unavailable; continue using the displayed text',
       );
-      return await boundedBytes(response, 8 * 1024 * 1024);
+      const audio = await boundedBytes(response, 8 * 1024 * 1024);
+      requireCondition(
+        audio.length > 44 &&
+          audio.toString('ascii', 0, 4) === 'RIFF' &&
+          audio.toString('ascii', 8, 12) === 'WAVE',
+        503,
+        'TTS_RESPONSE_INVALID',
+        'The voice service did not return WAV audio; retry or read the displayed question',
+      );
+      return audio;
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new AppError(

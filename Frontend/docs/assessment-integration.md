@@ -15,7 +15,7 @@ Validation uses the isolated `nexus_test` database and synthetic users. Browser 
 
 ## Clarification and explicit skip policy
 
-The backend classifies each confirmed response by meaning as relevant, unrelated, process-only, or declined. Short valid technical answers remain relevant. It permits one neutral clarification per scenario for an unrelated/process-only response, independently of the existing technical follow-up limit. A further non-answer advances the scenario. Process questions receive an explanation without model answers, scoring explanations or hints. All confirmed responses remain in the conversation/evidence history.
+Every model response requires a classification: RELEVANT, UNRELATED, DECLINED, REPEAT_REQUEST, CLARIFICATION_REQUEST, TIME_REQUEST or PROCESS_QUESTION. Missing or unknown classifications are rejected; the confirmed answer stays saved and can be resumed. Short valid technical answers remain relevant. Ordinary assistance never consumes technical follow-ups or the unrelated-response clarification opportunity, never advances the scenario and never produces scores. Repeat requests return the retained technical question rather than the last assistance message. Wording clarification rephrases without answers or hints; timing replies use the server assessment deadline; process replies explain the existing input/review/submission flow. One neutral clarification is still allowed for an unrelated response, followed by scenario advancement on another unrelated response. Explicit skips retain prior substantive evidence. All confirmed responses remain in the conversation/evidence history.
 
 An explicit skip requires a separate frontend confirmation and uses the `SKIP` origin with a fixed payload enforced by API validation and a database constraint. It does not require a voice transcription. Prior technical responses are still evaluated; with no usable evidence the backend proposes zero with an explicit insufficient-evidence review flag. This is provisional and still requires a human assessor decision. Completion acknowledgments from the model are omitted from applicant chat; the next scenario or completion notice supplies the transition.
 
@@ -28,4 +28,38 @@ Start, response (including skip), and resume requests must include `devices` wit
 
 ### Spoken assessor questions
 
-In the assessment room, applicants can enable spoken questions in either text or voice mode. Browser speech synthesis reads only the current displayed assessor prompt, once when it changes; saved conversation history and applicant answers are never read automatically. Applicants can replay the question or stop playback. Starting dictation cancels question playback, and reading a question aborts dictation to prevent the assessor's voice from entering the answer transcript. Answers still require review and explicit submission. Playback is cancelled on leaving the assessment, logout, missing device readiness, or completion. The toggle resets on leaving or refreshing; browser support and audio playback policies vary, so displayed questions remain available and playback errors offer a manual retry. No new backend speech service is used.
+In the assessment room, applicants can enable spoken questions in either text or voice mode. The configured speech service reads only the current displayed assessor prompt, once when it changes; saved conversation history and applicant answers are never read automatically. Applicants can replay the question or stop playback. Starting dictation cancels question playback, and reading a question aborts dictation to prevent the assessor's voice from entering the answer transcript. Answers still require review and explicit submission. Playback is cancelled on leaving the assessment, logout, missing device readiness, or completion. The toggle resets on leaving or refreshing; browser support and audio playback policies vary, so displayed questions remain available and playback errors offer a manual retry. Backend Kokoro playback and the explicit browser mode are described below.
+
+
+### Backend question voice (Kokoro)
+
+Question playback follows the session/preflight `speech.tts` configuration.
+`compatible` fetches WAV audio from the authenticated backend for the selected
+assessor message ID; clients cannot supply arbitrary synthesis text. The API
+resolves the displayed message and sends only its text to the configured service.
+The preflight speaker check uses `POST /assessment-sessions/speech/test` with an
+owned `bookingId` and fixed sample text. Both endpoints require the applicant
+session, verified email, scheduling permission, CSRF, and speech rate limits.
+
+The Compose `speech` profile provides local Kokoro; `.env.example` selects
+`af_bella`. Browser speech is used only when `TTS_PROVIDER=browser`, never as a
+silent substitute for a failed backend voice. `disabled` disables spoken questions.
+A compact speaker button changes between Read question, Cancel audio, Stop reading
+and Replay question. A separate switch enables automatic reading of new questions;
+toggling it does not start or restart the current question. Loading audio shows
+“Preparing audio”. The microphone button sits in the bottom-right footer inside the answer box and changes to Stop dictation
+while recording and a disabled Transcribing state while preparing the transcript.
+It stays outside the disabled textarea fieldset so recording can always be stopped.
+The transcript still requires explicit review and submission. Starting dictation aborts pending audio and stops playback.
+Leaving, logout, device loss, changed prompts and completion discard stale audio
+and release object URLs. Playback never submits answers. If browser autoplay is
+blocked, use Read question to retry. Audio is transient in browser memory.
+
+Up to three successfully generated WAV files are cached in memory for the current
+applicant/booking, so replay does not regenerate them. Repeated playback requests
+while preparing or playing are ignored. Cancelling aborts the browser request;
+late responses cannot play or enter the cache. Decode failures remove the cached
+file so retry can generate fresh audio. Reset/navigation/logout clears the cache
+and releases playback URLs. The first playback still waits for server synthesis;
+this change does not introduce audio streaming or pause the assessment timer.
+Audio updates preserve focus on the audio controls or the answer and its caret.

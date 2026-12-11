@@ -4,6 +4,7 @@ import YAML from 'yaml';
 import { format } from 'prettier';
 import { z } from 'zod';
 import * as trainer from '../src/validators/trainer.schema.js';
+import * as hiring from '../src/validators/hiring.schema.js';
 import * as auth from '../src/validators/auth.schema.js';
 import * as career from '../src/validators/career.schema.js';
 import * as document from '../src/validators/document.schema.js';
@@ -69,6 +70,7 @@ const schemas: Record<string, Schema> = {
       userId: id,
       country: str,
       discipline: str,
+      currentlyStudying: { type: ['boolean', 'null'] },
       consentVersion: str,
       consentAt: date,
       createdAt: date,
@@ -462,6 +464,21 @@ schemas.AssessmentContext = object({
     overallRule: str,
   }),
 });
+schemas.MockInterview = object(
+  {
+    id,
+    round: { type: 'integer', minimum: 1 },
+    scheduledAt: date,
+    instructions: str,
+    outcome: { type: ['string', 'null'], enum: ['PASSED', 'FAILED', null] },
+    recordedAt: {
+      type: ['string', 'null'],
+      format: 'date-time',
+      description: 'Legacy recorded interviews may have no recorded timestamp.',
+    },
+  },
+  ['id', 'round', 'scheduledAt', 'instructions', 'outcome'],
+);
 schemas.AssessmentAttempt = object({
   id,
   targetId: id,
@@ -470,6 +487,15 @@ schemas.AssessmentAttempt = object({
   requirements: array(ref('AssessmentRequirement')),
   results: array(ref('AssessmentResult')),
   learningPlan: { anyOf: [ref('LearningPlan'), { type: 'null' }] },
+  mockInterview: {
+    anyOf: [ref('MockInterview'), { type: 'null' }],
+    description: 'Latest mock interview round.',
+  },
+  mockInterviewHistory: {
+    ...array(ref('MockInterview')),
+    description:
+      'All rounds for this assessment, newest round first. Recorded outcomes are immutable.',
+  },
   startedAt: { type: ['string', 'null'], format: 'date-time' },
   completedAt: { type: ['string', 'null'], format: 'date-time' },
   assessorId: { type: ['string', 'null'], format: 'uuid' },
@@ -503,6 +529,7 @@ schemas.SessionResumeInput = json(interaction.sessionResumeSchema);
 schemas.ConfirmedResponseInput = json(interaction.confirmedResponseSchema);
 schemas.BrowserTranscriptionInput = json(interaction.browserTranscriptSchema);
 schemas.SpeechInput = json(interaction.speechRequestSchema);
+schemas.SpeakerTestInput = json(z.object({ bookingId: z.uuid() }).strict());
 schemas.SessionEventInput = json(interaction.sessionEventSchema);
 schemas.ScenarioInput = json(interaction.scenarioSchema);
 schemas.ScenarioAssignmentInput = json(interaction.scenarioAssignmentSchema);
@@ -1631,6 +1658,23 @@ add(
       'Only a message ID belonging to this session is accepted; arbitrary text is rejected. Browser mode returns authoritative text for SpeechSynthesis. Compatible mode returns transient audio/wav. Failures do not advance the assessment.',
   },
 );
+add(
+  'post',
+  '/assessment-sessions/speech/test',
+  'Play a fixed speaker check for an owned assessment booking',
+  'Assessment sessions',
+  {
+    input: 'SpeakerTestInput',
+    description:
+      'Requires an owned booking, verified applicant, scheduling permission and CSRF. Rate limited. The server speaks fixed sample text; no arbitrary input text is accepted. Compatible TTS returns transient WAV audio without starting an assessment.',
+  },
+);
+const speakerTestOperation = paths['/assessment-sessions/speech/test']!.post as {
+  responses: Record<string, { content: Record<string, unknown> }>;
+};
+speakerTestOperation.responses['200']!.content = {
+  'audio/wav': { schema: { type: 'string', format: 'binary' } },
+};
 const speechOperation = paths['/assessment-sessions/{id}/speech/synthesize']!.post as {
   responses: Record<string, { content: Record<string, unknown> }>;
 };
@@ -2039,13 +2083,223 @@ for (const [method, path, summary, options] of [
       ' Requires trainers.manage. Profile detail/review IDs identify the trainer User. Review reasons are visible to the trainer; approvals require an independent verification reference. Self-approval and stale versions are rejected. Profile and qualification snapshots, status history and audit entries are preserved. Invitations never return raw tokens or file-storage keys.',
   });
 
+schemas.MockInterviewScheduleInput = json(hiring.scheduling);
+schemas.MockInterviewRetryInput = json(hiring.retryScheduling);
+schemas.MockInterviewOutcomeInput = json(hiring.outcome);
+const interviewPolicy =
+  adminDescription +
+  ' Requires assessments.review. Only completed assessments with reviewed results and every required training milestone signed off are eligible. Read the queue again after a conflict; requests are never implicitly applied to a different interview round.';
+add(
+  'get',
+  '/admin/hiring/interviews',
+  'List mock interviews and retry candidates',
+  'Hiring administration',
+  {
+    parameters: [
+      query('page', { type: 'integer', minimum: 1, default: 1 }),
+      query('stage', { type: 'string', enum: hiring.interviewStage.options, default: 'READY' }),
+    ],
+    output: object({
+      rows: array(
+        object({
+          id,
+          target: object({
+            applicant: object({ legalName: str }),
+            jobRole: object({ title: str }),
+          }),
+          mockInterview: { anyOf: [ref('MockInterview'), { type: 'null' }] },
+          mockInterviewHistory: array(ref('MockInterview')),
+        }),
+      ),
+      page: { type: 'integer' },
+      hasMore: { type: 'boolean' },
+    }),
+    description:
+      interviewPolicy +
+      ' Pages contain up to 25 assessments. READY has no interview, SCHEDULED has a pending round, RETRY has failed outcomes with no pending round or pass, and RECORDED has outcomes with no pending round. History includes every round, newest first.',
+  },
+);
+add(
+  'put',
+  '/admin/hiring/interviews/{attemptId}',
+  'Schedule or reschedule a pending mock interview',
+  'Hiring administration',
+  {
+    input: 'MockInterviewScheduleInput',
+    status: 204,
+    description:
+      interviewPolicy +
+      ' Send interviewId:null for the initial interview, or the current pending interview ID to reschedule. Choose a future scheduledAt with an explicit timezone offset. Recorded outcomes cannot be changed; use the retry endpoint after failure.',
+  },
+);
+add(
+  'post',
+  '/admin/hiring/interviews/{attemptId}/retry',
+  'Schedule a new round after a failed mock interview',
+  'Hiring administration',
+  {
+    input: 'MockInterviewRetryInput',
+    status: 204,
+    description:
+      interviewPolicy +
+      ' previousInterviewId must identify the latest failed round. Creates a new numbered interview, preserving previous IDs, dates and outcomes. Concurrent or stale requests return 409; a pending round or a pass blocks retries. Repeated failures can be retried by an authorized administrator without repeating the initial assessment. Audit and encrypted email notification are committed with scheduling.',
+  },
+);
+add(
+  'post',
+  '/admin/hiring/interviews/{attemptId}/outcome',
+  'Record the outcome of a specific mock interview round',
+  'Hiring administration',
+  {
+    input: 'MockInterviewOutcomeInput',
+    status: 204,
+    description:
+      interviewPolicy +
+      ' interviewId must identify the pending round and its scheduled time must have arrived. PASSED qualifies the candidate for employer discovery; FAILED allows an explicit administrator-scheduled retry. Outcomes and their recordedAt timestamps are immutable. Stale, early or duplicate outcome requests return 409.',
+  },
+);
+
+schemas.TrainingCourse = object({
+  id,
+  slug: str,
+  title: str,
+  summary: str,
+  level: str,
+  deliveryMode: str,
+  durationHours: { type: 'integer' },
+  outcomes: array(str),
+  prerequisites: array(str),
+  equipment: array(str),
+  modules: array(object({ title: str, topics: array(str), activity: str })),
+  practicalProject: str,
+  completionCriteria: str,
+  feeAmountMinor: {
+    type: ['integer', 'null'],
+    description: 'Minor currency units; null means confirm the fee before enrolment.',
+  },
+  currency: str,
+  competency: object({ name: str }),
+  jobRole: object({ title: str }),
+  _count: object({ sessions: { type: 'integer' } }),
+});
+add(
+  'get',
+  '/training/courses',
+  'Browse reusable course outlines, including courses without dates',
+  'Training',
+  {
+    output: object({
+      items: array(ref('TrainingCourse')),
+      total: { type: 'integer' },
+      page: { type: 'integer' },
+    }),
+    parameters: [
+      { name: 'search', in: 'query', schema: { type: 'string', maxLength: 100 } },
+      {
+        name: 'page',
+        in: 'query',
+        schema: { type: 'integer', minimum: 1, maximum: 100000, default: 1 },
+      },
+      {
+        name: 'pageSize',
+        in: 'query',
+        schema: { type: 'integer', minimum: 1, maximum: 24, default: 24 },
+      },
+    ],
+    description:
+      'Requires a verified active APPLICANT. No assessment or graduation required. Returns up to 24 active courses linked to active careers, with learning outcomes, public module outlines, practical projects, equipment and fees. Counts only future sessions from enabled skills of approved active trainers. Meeting locations and payment references are omitted. Null fees are not free courses: confirm the price with the training team.',
+  },
+);
+
+// Paid learning is available before assessment and uses manual payment verification.
+schemas.DirectPaymentInput = json(
+  z.object({ reference: z.string().trim().min(2).max(150) }).strict(),
+);
+const directPolicy =
+  'Requires a verified active APPLICANT. No assessment, graduation, career target or qualification prerequisite. Direct training never changes assessment results or recruitment eligibility.';
+const trainingPage = {
+  name: 'page',
+  in: 'query',
+  schema: { type: 'integer', minimum: 1, maximum: 100000, default: 1 },
+};
+add('get', '/training', 'Browse upcoming trainer-led courses', 'Training', {
+  output: object({
+    items: array(
+      object({
+        id,
+        title: str,
+        startsAt: date,
+        endsAt: date,
+        capacity: { type: 'integer' },
+        skill: object({
+          competency: object({ name: str }),
+          trainer: object({ user: object({ legalName: str }) }),
+        }),
+        _count: object({ enrollments: { type: 'integer' } }),
+      }),
+    ),
+    total: { type: 'integer' },
+    page: { type: 'integer' },
+  }),
+  parameters: [
+    trainingPage,
+    { name: 'search', in: 'query', schema: { type: 'string', maxLength: 100 } },
+  ],
+  description:
+    directPolicy +
+    ' Returns 24 sessions per page, ordered by date. Only enabled skills of approved active trainers are listed. Private meeting locations are omitted.',
+});
+add('get', '/training/mine', 'Read your direct learning and pending payments', 'Training', {
+  output: array({ type: 'object' }),
+  description:
+    directPolicy +
+    ' Only the current applicant’s requests are returned. Session locations are returned only after administrator payment verification. Cancelled sessions and trainer progress remain visible.',
+});
+add(
+  'post',
+  '/training/sessions/{id}/request',
+  'Submit or update a training payment reference',
+  'Training',
+  {
+    input: 'DirectPaymentInput',
+    output: { type: 'object' },
+    description:
+      directPolicy +
+      ' Uses the signed-in applicant identity. This is an unverified request and does not reserve capacity or grant access. Repeated requests update the existing reference; approved requests are immutable. Contact the training team for fees and payment instructions.',
+  },
+);
+add('get', '/admin/training/requests', 'List pending direct learning payments', 'Training', {
+  output: object({
+    items: array({ type: 'object' }),
+    total: { type: 'integer' },
+    page: { type: 'integer' },
+  }),
+  parameters: [trainingPage],
+  description:
+    adminDescription +
+    ' Requires trainers.manage. Returns up to 50 pending requests for upcoming active sessions, oldest first.',
+});
+add(
+  'post',
+  '/admin/training/requests/{id}/approve',
+  'Verify payment and enrol a direct learner',
+  'Training',
+  {
+    input: 'DirectPaymentInput',
+    status: 204,
+    description:
+      adminDescription +
+      ' Requires trainers.manage. The administrator must check payment independently. Atomically verifies availability and capacity, creates a direct assignment and confirmed enrollment, audits the action and queues confirmation email. Concurrent approvals cannot oversell capacity; repeat approval is idempotent. Direct assignments have no assessment learning item.',
+  },
+);
+
 const spec = {
   openapi: '3.1.0',
   info: {
     title: 'VML NEXUS API',
     version: '0.1.0',
     description:
-      'Applicant onboarding, private credential review, one-career assessment targets, scheduling, assessor-recorded competency results and upskilling plans. Assessment inputs and approved rubrics are frozen per attempt; completion unlocks another career target. A configurable AI interviewer supports approved scenarios, confirmed text/voice answers, persistent checkpoints and assessor-reviewed results. Course delivery is not connected. Fetch /auth/csrf first; send its token with every state-changing request. Swagger UI fetches it automatically for Try it out. Cookies are managed by the browser. See docs/authentication.md for the admin MFA flow.',
+      'Applicant onboarding, private credential review, one-career assessment targets, scheduling, assessor-recorded competency results and upskilling plans. Assessment inputs and approved rubrics are frozen per attempt; completion unlocks another career target. A configurable AI interviewer supports approved scenarios, confirmed text/voice answers, persistent checkpoints and assessor-reviewed results. Trainer-led paid courses are available before assessment, with administrator payment verification and trainer attendance/progress. Fetch /auth/csrf first; send its token with every state-changing request. Swagger UI fetches it automatically for Try it out. Cookies are managed by the browser. See docs/authentication.md for the admin MFA flow.',
   },
   servers: [{ url: '/api/v1' }],
   tags: [
@@ -2058,6 +2312,8 @@ const spec = {
     'Administration',
     'Trainers',
     'Trainer administration',
+    'Hiring administration',
+    'Training',
   ].map((name) => ({ name })),
   paths,
   components: {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { createCareerStore, eligibleQualifications } from '../../context/careers.js';
+import { createBookingStore } from '../../context/bookings.js';
 import { createApi, ApiError } from '../../lib/api.js';
 import { escapeHtml } from '../../components/html.js';
 
@@ -121,7 +122,7 @@ test('a target creation finishing after logout cannot prepare it or restore priv
 
 const compiled = await build({ entryPoints: [new URL('./careers/careers.tsx', import.meta.url).pathname], bundle: true, write: false, platform: 'node', format: 'esm', outfile: '/tmp/nexus-careers-test.js' });
 const screens = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
-const render = (screen, careerState) => screens[screen]({ careerState, escape: escapeHtml, heading: (title, sub, action = '') => `<h1>${title}</h1><p>${sub}</p>${action}`, card: (title, body) => `<section class="card"><h2>${title}</h2>${body}</section>`, badge: text => `<span class="badge">${text}</span>`, button: (text, href, cls = 'primary') => `<a class="btn ${cls}" href="/${href}">${text}</a>`, icon: () => '<svg></svg>' });
+const render = (screen, careerState, extra = {}) => screens[screen]({ careerState, escape: escapeHtml, heading: (title, sub, action = '') => `<h1>${title}</h1><p>${sub}</p>${action}`, card: (title, body) => `<section class="card"><h2>${title}</h2>${body}</section>`, badge: text => `<span class="badge">${text}</span>`, button: (text, href, cls = 'primary') => `<a class="btn ${cls}" href="/${href}">${text}</a>`, icon: () => '<svg></svg>', ...extra });
 
 test('screens retain cards, grid and controls, display live fields and escape backend text', async () => {
   const store = await readyStore(); const data = structuredClone(store.snapshot()); data.items[0].title = '<img src=x onerror=alert(1)>';
@@ -272,4 +273,59 @@ test('target recovery controls preserve the locked form and remain reachable whe
   assert.match(inProgress, /Contact your assessment provider or an administrator/);
   assert.ok(!inProgress.includes('target-recovery-form')); assert.ok(!inProgress.includes('data-career-action="begin-recovery"'));
   assert.ok(!render('target', { ...store.snapshot(), activeTarget: target }).includes('Change career target'));
+});
+
+
+test('prepared target exposes immediate assessment and moves career change to the heading', async () => {
+  const store = await readyStore(); const state = structuredClone(store.snapshot());
+  state.activeTarget = { ...target, status: 'PREPARED', attempt: { id: 'attempt-1', blueprintId: 'blueprint-1' } };
+  const bookingState = { status: 'ready', bookings: [], blueprintId: 'blueprint-1', eligibility: { attemptId: 'attempt-1', blueprints: [{ blueprintId: 'blueprint-1', reasons: [], onDemand: { enabled: true, available: true } }] }, busy: false, uncertain: false };
+  let html = render('target', state, { bookingState });
+  const immediate = html.match(/<button[^>]*data-booking-action="on-demand"[^>]*>/)?.[0];
+  assert.ok(immediate); assert.ok(!immediate.includes('disabled'));
+  assert.match(html, /Take assessment now/); assert.match(html, /Continue to booking/);
+  assert.ok(html.indexOf('Change career target') < html.indexOf('Your assessment context'));
+  assert.ok(!html.includes('Change your career target</h2>'));
+  state.recoveryTargetId = state.activeTarget.id;
+  html = render('target', state, { bookingState });
+  assert.ok(html.indexOf('target-recovery-form') < html.indexOf('target-form'));
+  assert.match(html.match(/<button[^>]*data-booking-action="on-demand"[^>]*>/)[0], /disabled/);
+});
+
+test('target immediate assessment respects unavailable, uncertain and mismatched attempts and resumes existing bookings', async () => {
+  const store = await readyStore(); const state = structuredClone(store.snapshot());
+  state.activeTarget = { ...target, status: 'PREPARED', attempt: { id: 'attempt-1', blueprintId: 'blueprint-1' } };
+  const bookingState = { status: 'ready', bookings: [], blueprintId: 'blueprint-1', eligibility: { attemptId: 'attempt-1', blueprints: [{ blueprintId: 'blueprint-1', reasons: [], onDemand: { enabled: true, available: true } }] }, busy: false, uncertain: false };
+  for (const overrides of [{ status: 'loading' }, { busy: true }, { uncertain: true }, { eligibility: { ...bookingState.eligibility, attemptId: 'stale-attempt' } }, { eligibility: { ...bookingState.eligibility, blueprints: [{ blueprintId: 'blueprint-1', reasons: [], onDemand: { enabled: true, available: false } }] } }]) {
+    const html = render('target', state, { bookingState: { ...bookingState, ...overrides } });
+    assert.match(html.match(/<button[^>]*data-booking-action="on-demand"[^>]*>/)[0], /disabled/);
+  }
+  const html = render('target', state, { bookingState: { ...bookingState, bookings: [{ bookingId: 'existing-booking', status: 'SCHEDULED' }] } });
+  assert.match(html, /preflight\?booking=existing-booking/); assert.ok(!html.includes('data-booking-action="on-demand"'));
+});
+
+
+test('preparing a target resets cached availability before rendering starts the fresh check', async () => {
+  let eligibilityCalls = 0;
+  const availability = defer();
+  const bookings = createBookingStore({ client: {
+    bookings: async () => page([]),
+    bookingEligibility: async () => { eligibilityCalls++; return availability.promise; },
+    bookingSlots: async () => [],
+  } });
+  let pending;
+  const store = createCareerStore({ client: client(), onPrepared: () => bookings.reset(), onChange: () => {
+    if (store.snapshot().activeTarget?.status === 'PREPARED') pending = bookings.load('applicant-a');
+  } });
+  await store.load('applicant-a'); await store.select(role.id);
+  assert.equal(await store.prepare(), true);
+  assert.equal(bookings.snapshot().status, 'loading');
+  availability.resolve({ eligible: true, attemptId: 'attempt-1', blueprints: [{ blueprintId: 'blueprint-1', reasons: [], onDemand: { enabled: true, available: true } }] });
+  await pending;
+  assert.equal(eligibilityCalls, 1);
+  assert.equal(bookings.snapshot().status, 'ready');
+  assert.equal(bookings.snapshot().eligibility.attemptId, store.snapshot().activeTarget.attempt.id);
+  const html = render('target', store.snapshot(), { bookingState: bookings.snapshot() });
+  assert.match(html, /data-booking-action="on-demand" >Take assessment now/);
+  assert.doesNotMatch(html, /Checking immediate assessment availability/);
 });

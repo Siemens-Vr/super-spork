@@ -136,8 +136,8 @@ test('server dictation registers a transcript and submits only after review with
   });
   devices.dictate(); assert.equal(store.snapshot().recording, 'recording'); assert.equal(await store.action('answer'), false);
   const recordingHtml = connectedAssessment(context(store.snapshot()));
-  assert.match(recordingHtml, /data-assessment-action="stop-dictation" >Stop dictation/);
-  assert.ok(recordingHtml.indexOf('stop-dictation') < recordingHtml.indexOf('id="answer-form"'));
+  assert.match(recordingHtml, /data-assessment-action="stop-dictation"[^>]*>\s*<span>Stop dictation/);
+  assert.match(recordingHtml, /<\/fieldset><div class="assessment-answer-actions">[\s\S]*data-assessment-action="stop-dictation"/);
   devices.stop(); await instances[0].finished;
   assert.equal(uploads, 1); assert.equal(submitted, undefined); assert.equal(store.snapshot().recording, 'idle');
   assert.equal(store.snapshot().draft, transcript.originalText);
@@ -247,4 +247,164 @@ test('an expired assessment discards live capture and cannot request a new trans
   devices.dictate(); store.snapshot().session.endsAt = '2000-01-01T00:00:00Z'; devices.attach();
   assert.equal(instances[0].state, 'inactive'); assert.equal(store.snapshot().recording, 'idle');
   await store.transcribeAudio(new Blob()); assert.equal(uploads, 0);
+});
+
+function questionVoiceFixture(t, response) {
+  const audios = [], urls = [], revoked = [], calls = [];
+  class Player {
+    constructor(url) { this.url = url; audios.push(this); }
+    async play() { this.played = true; }
+    pause() { this.paused = true; }
+    removeAttribute() {}
+    load() {}
+  }
+  const originalCreate = URL.createObjectURL, originalRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = () => { const url = `blob:question-${urls.length}`; urls.push(url); return url; };
+  URL.revokeObjectURL = url => revoked.push(url);
+  t.after(() => { URL.createObjectURL = originalCreate; URL.revokeObjectURL = originalRevoke; });
+  globals(t, { Audio: Player, document: { querySelector: () => null }, speechSynthesis: undefined, SpeechSynthesisUtterance: undefined });
+  const state = { owner: 'applicant', bookingId: booking.bookingId, session: structuredClone(session), devices: { camera: 'READY', microphone: 'READY' }, recording: 'idle', spokenQuestions: false, speaking: false, preparingSpeech: false };
+  state.session.speech.tts = 'compatible';
+  const store = { snapshot: () => state, speech: settings => Object.assign(state, settings), clearDevices() {}, message: message => { state.error = message; } };
+  const service = { assessmentSpeech: async (...args) => { calls.push(args); return response ? response() : { blob: new Blob(['synthetic wav']) }; }, assessmentSpeakerTest: async (...args) => { calls.push(args); return { blob: new Blob(['sample wav']) }; } };
+  const devices = createAssessmentDevices({ store, client: service }); t.after(() => devices.reset());
+  return { devices, state, audios, urls, revoked, calls };
+}
+
+test('backend question voice uses only the saved prompt ID, works without browser synthesis and releases audio', async t => {
+  const f = questionVoiceFixture(t);
+  await f.devices.speaker();
+  assert.deepEqual(f.calls[0].slice(0, 2), [session.id, session.currentPromptId]);
+  assert.equal(f.audios[0].played, true); assert.equal(f.state.speaking, true); assert.equal(f.state.preparingSpeech, false);
+  f.devices.stopSpeaking(); assert.equal(f.audios[0].paused, true); assert.deepEqual(f.revoked, f.urls); assert.equal(f.state.speaking, false);
+  f.state.preflight = { speech: { tts: 'compatible' } }; f.state.session = null; await f.devices.speaker(); assert.equal(f.calls[1][0], booking.bookingId); assert.equal(f.audios.length, 2);
+});
+
+test('stopped, changed-prompt and signed-out synthesis responses never play stale audio', async t => {
+  let next = deferred(); const f = questionVoiceFixture(t, () => next.promise);
+  let pending = f.devices.speaker(); assert.equal(f.state.preparingSpeech, true);
+  f.devices.stopSpeaking(); assert.equal(f.calls[0][2].aborted, true);
+  next.resolve({ blob: new Blob(['old']) }); await pending; assert.equal(f.audios.length, 0);
+  next = deferred(); pending = f.devices.speaker(); f.state.session.currentPromptId = 'new-question';
+  f.devices.attach(); next.resolve({ blob: new Blob(['stale']) }); await pending; assert.equal(f.audios.length, 0);
+  f.state.session.currentPromptId = session.currentPromptId;
+  next = deferred(); pending = f.devices.speaker(); f.devices.reset(); f.state.owner = '';
+  next.resolve({ blob: new Blob(['private']) }); await pending; assert.equal(f.audios.length, 0);
+});
+
+test('backend voice errors offer retry without falling back to another voice or losing the draft', async t => {
+  const f = questionVoiceFixture(t, () => { throw new Error('Service unavailable'); });
+  f.state.draft = 'My answer'; await f.devices.speaker();
+  assert.equal(f.state.draft, 'My answer'); assert.equal(f.state.speaking, false); assert.equal(f.state.preparingSpeech, false);
+  assert.match(f.state.error, /voice is unavailable/); assert.equal(f.audios.length, 0);
+});
+
+test('speech API authenticates audio requests, sends no arbitrary text and preserves JSON errors', async () => {
+  const calls = []; let failure = false;
+  const wav = new Uint8Array(46);
+  const api = createApi({ base: '/api/v1', fetcher: async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith('/csrf')) return Response.json({ data: { csrfToken: 'speech-csrf' } });
+    if (failure) return Response.json({ error: { code: 'TTS_UNAVAILABLE', message: 'Voice unavailable' } }, { status: 503 });
+    return new Response(wav, { headers: { 'Content-Type': 'audio/wav' } });
+  } });
+  const result = await api.assessmentSpeech('session', 'question', new AbortController().signal);
+  assert.equal(result.blob.type, 'audio/wav'); assert.equal(calls[1].options.headers['X-CSRF-Token'], 'speech-csrf');
+  assert.deepEqual(JSON.parse(calls[1].options.body), { messageId: 'question' }); assert.equal(calls[1].options.credentials, 'include');
+  await api.assessmentSpeakerTest('booking'); assert.deepEqual(JSON.parse(calls[2].options.body), { bookingId: 'booking' });
+  failure = true; await assert.rejects(api.assessmentSpeech('session', 'question'), error => error.code === 'TTS_UNAVAILABLE');
+});
+
+test('uncertain answer recovery still renders its controls after an AI failure', async () => {
+  const store = await readyStore(); store.snapshot().uncertain = true; store.snapshot().busy = false;
+  assert.match(connectedAssessment(context(store.snapshot())), /Reload saved session/);
+});
+
+
+test('device loss and a passed deadline discard question audio before playback', async t => {
+  let next = deferred(); const f = questionVoiceFixture(t, () => next.promise);
+  let pending = f.devices.speaker(); f.state.devices.camera = 'UNAVAILABLE';
+  next.resolve({ blob: new Blob(['old audio']) }); await pending;
+  assert.equal(f.audios.length, 0); assert.equal(f.state.preparingSpeech, false);
+  f.state.devices.camera = 'READY'; next = deferred(); pending = f.devices.speaker();
+  f.state.session.endsAt = '2000-01-01T00:00:00Z';
+  next.resolve({ blob: new Blob(['expired audio']) }); await pending;
+  assert.equal(f.audios.length, 0); assert.equal(f.state.preparingSpeech, false);
+});
+
+test('question replay reuses private audio and repeated play requests never restart preparation', async t => {
+  const pending = deferred(), f = questionVoiceFixture(t, () => pending.promise);
+  const first = f.devices.speaker(); await f.devices.speaker(); await f.devices.speaker();
+  assert.equal(f.calls.length, 1); assert.equal(f.calls[0][2].aborted, false);
+  f.devices.toggleQuestions(); assert.equal(f.calls.length, 1); assert.equal(f.calls[0][2].aborted, false);
+  pending.resolve({ blob: new Blob(['cached question']) }); await first;
+  assert.equal(f.state.lastSpokenPromptId, session.currentPromptId);
+  f.audios[0].onended(); assert.equal(f.state.speaking, false);
+  await f.devices.speaker(); assert.equal(f.calls.length, 1); assert.equal(f.audios.length, 2);
+  f.devices.stopSpeaking(); assert.deepEqual(f.revoked, f.urls);
+});
+
+test('audio cache is cleared when leaving a session and never reused for another owner', async t => {
+  const f = questionVoiceFixture(t);
+  await f.devices.speaker(); f.devices.reset();
+  f.state.devices = { camera:'READY', microphone:'READY' };
+  await f.devices.speaker(); assert.equal(f.calls.length, 2);
+  f.state.owner = 'another-owner'; f.devices.attach();
+  assert.equal(f.state.speaking, false); assert.equal(f.state.lastSpokenPromptId, '');
+  f.state.devices = { camera:'READY', microphone:'READY' };
+  await f.devices.speaker(); assert.equal(f.calls.length, 3);
+});
+
+test('automatic reading applies to new questions without starting or restarting the current one', async t => {
+  const f = questionVoiceFixture(t);
+  f.devices.toggleQuestions(); assert.equal(f.calls.length, 0);
+  f.state.session.messages.push({ id:'new',role:'AI',text:'Next question',scenarioIndex:1 });
+  f.state.session.currentPromptId='new'; f.devices.attach(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.calls.length,1); assert.equal(f.calls[0][1],'new');
+  f.devices.attach(); assert.equal(f.calls.length,1);
+  f.devices.toggleQuestions(); assert.equal(f.state.speaking,true);
+  f.devices.stopSpeaking(); assert.equal(f.state.speaking,false);
+});
+
+test('audio UI has one stateful speaker button, an independent switch and a microphone inside the answer composer', async t => {
+  const { store } = await recordingFixture(t);
+  const ctx = {...context(store.snapshot()), icon:name=>`<svg data-icon="${name}" aria-hidden="true"></svg>`};
+  let html=connectedAssessment(ctx);
+  assert.match(html,/data-icon="speaker"/); assert.match(html,/data-icon="microphone"/);
+  assert.match(html,/role="switch"/); assert.doesNotMatch(html,/Enable spoken questions|Read question aloud/);
+  const toolbar=html.slice(html.indexOf('aria-label="Question audio"'),html.indexOf('id="chat"'));
+  assert.equal((toolbar.match(/<button/g)||[]).length,1);
+  const composer=html.slice(html.indexOf('class="assessment-answer-composer"'),html.indexOf('id="answer-voice-status"'));
+  assert.match(composer, /<textarea[^>]*id="answer"/);
+  assert.match(composer, /data-assessment-action="dictate"/);
+  store.speech({preparingSpeech:true}); html=connectedAssessment(ctx);
+  assert.match(html,/data-assessment-action="stop-speaking"[^>]*>\s*<span class="assessment-audio-spinner"/);
+  assert.match(html,/Cancel audio/); assert.match(html,/Preparing audio/);
+  store.speech({preparingSpeech:false,speaking:true}); html=connectedAssessment(ctx);
+  assert.match(html,/data-icon="stop"/); assert.match(html,/Stop reading/);
+  store.speech({speaking:false,lastSpokenPromptId:session.currentPromptId});
+  assert.match(connectedAssessment(ctx),/Replay question/);
+  store.speech({recording:'recording'}); html=connectedAssessment(ctx);
+  assert.match(html,/is-recording/); assert.match(html,/data-assessment-action="stop-dictation"/);
+  store.speech({recording:'transcribing'}); html=connectedAssessment(ctx);
+  assert.match(html,/Transcribing…/); assert.match(html,/data-assessment-action="dictate"[^>]*disabled/);
+});
+
+test('a failed audio decode evicts the cached file so retry can generate fresh audio', async t => {
+  const f=questionVoiceFixture(t);
+  await f.devices.speaker(); f.audios[0].onerror();
+  assert.equal(f.state.speaking,false);assert.match(f.state.error,/could not be played/);
+  await f.devices.speaker();assert.equal(f.calls.length,2);
+});
+
+test('the audio cache stays bounded while keeping recent questions ready for replay', async t => {
+  const f=questionVoiceFixture(t);
+  for (let index=0;index<4;index++) {
+    const id=`question-${index}`;
+    f.state.session.messages.push({id,role:'AI',text:`Question ${index}`,scenarioIndex:index});
+    f.state.session.currentPromptId=id;await f.devices.speaker();f.devices.stopSpeaking();
+  }
+  assert.equal(f.calls.length,4);
+  f.state.session.currentPromptId='question-3';await f.devices.speaker();f.devices.stopSpeaking();assert.equal(f.calls.length,4);
+  f.state.session.currentPromptId='question-0';await f.devices.speaker();assert.equal(f.calls.length,5);
 });

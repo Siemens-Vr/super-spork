@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, verified, admin, authorize } from '../middleware/authenticate.js';
 import { requireCondition } from '../errors/app-error.js';
+import { browseCourses } from '../services/course.service.js';
+import * as direct from '../services/direct-training.service.js';
 import * as s from '../services/training.service.js';
 export const trainingAdminRouter = Router();
 trainingAdminRouter.use(authenticate, verified, admin, authorize('trainers.manage'));
@@ -89,6 +91,54 @@ trainingRouter.put('/sessions/:sessionId/attendance/:assignmentId', async (req, 
     z.uuid().parse(req.params.sessionId),
     z.uuid().parse(req.params.assignmentId),
     s.attendanceSchema.parse(req.body).attendance,
+  );
+  res.status(204).end();
+});
+
+const catalogueQuery = z.object({
+  search: z.string().trim().max(100).default(''),
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+});
+export const applicantTrainingRouter = Router();
+applicantTrainingRouter.use(authenticate, verified, (req, _res, next) => {
+  requireCondition(
+    req.principal!.roles.includes('APPLICANT'),
+    403,
+    'APPLICANT_REQUIRED',
+    'Applicant access required',
+  );
+  next();
+});
+applicantTrainingRouter.get('/', async (req, res) => {
+  const q = catalogueQuery.parse(req.query);
+  res.json({ data: await direct.browseTraining(q.search, q.page) });
+});
+applicantTrainingRouter.get('/courses', async (req, res) => {
+  const q = catalogueQuery
+    .extend({ pageSize: z.coerce.number().int().min(1).max(24).default(24) })
+    .parse(req.query);
+  res.json({ data: await browseCourses(q.search, q.page, q.pageSize) });
+});
+applicantTrainingRouter.get('/mine', async (req, res) => {
+  res.json({ data: await direct.myTraining(req.principal!.id) });
+});
+applicantTrainingRouter.post('/sessions/:id/request', async (req, res) => {
+  res.status(200).json({
+    data: await direct.requestTraining(
+      req.principal!.id,
+      z.uuid().parse(req.params.id),
+      direct.directPaymentSchema.parse(req.body).reference,
+    ),
+  });
+});
+trainingAdminRouter.get('/requests', async (req, res) => {
+  res.json({ data: await direct.directTrainingRequests(catalogueQuery.parse(req.query).page) });
+});
+trainingAdminRouter.post('/requests/:id/approve', async (req, res) => {
+  await direct.approveDirectTraining(
+    req.principal!.id,
+    z.uuid().parse(req.params.id),
+    direct.directPaymentSchema.parse(req.body).reference,
   );
   res.status(204).end();
 });

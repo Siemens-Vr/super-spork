@@ -8,6 +8,7 @@ const id = z.uuid();
 export const sessionSchema = z
   .object({
     competencyId: id,
+    courseId: id.nullable().optional(),
     title: z.string().trim().min(3).max(150),
     startsAt: z.iso.datetime({ offset: true }),
     endsAt: z.iso.datetime({ offset: true }),
@@ -60,6 +61,12 @@ const eligible = {
     },
   },
   result: { gap: { gt: 0 } },
+};
+const activeAssignment = {
+  OR: [
+    { learningItem: { plan: eligible.plan, result: eligible.result } },
+    { learningItemId: null, applicant: { status: 'ACTIVE' as const } },
+  ],
 };
 export async function trainingAdminData(search: string, page: number) {
   const where = {
@@ -203,6 +210,10 @@ export async function trainerTraining(trainerId: string) {
       include: {
         competency: {
           include: {
+            trainingCourses: {
+              where: { active: true, jobRole: { active: true } },
+              select: { id: true, title: true },
+            },
             assessmentRequirements: {
               where: {
                 result: { learningItem: { ...eligible, trainingAssignment: null } },
@@ -225,8 +236,15 @@ export async function trainerTraining(trainerId: string) {
           },
         },
         assignments: {
-          where: { learningItem: { plan: eligible.plan, result: eligible.result } },
+          where: activeAssignment,
           select: {
+            applicant: {
+              select: {
+                id: true,
+                legalName: true,
+                profile: { select: { discipline: true, currentlyStudying: true } },
+              },
+            },
             id: true,
             progress: true,
             performanceNotes: true,
@@ -305,6 +323,30 @@ export async function saveTrainingSession(
       'SKILL_NOT_ASSIGNED',
       'You can schedule only your assigned teaching skills',
     );
+    if (input.courseId && !sessionId) {
+      requireCondition(
+        await tx.trainingCourse.findFirst({
+          where: {
+            id: input.courseId,
+            competencyId: input.competencyId,
+            active: true,
+            jobRole: { active: true },
+          },
+        }),
+        409,
+        'COURSE_UNAVAILABLE',
+        'Choose an active course for this teaching skill',
+      );
+    }
+    if (sessionId && input.courseId !== undefined) {
+      const existing = await tx.trainingSession.findUnique({ where: { id: sessionId } });
+      requireCondition(
+        existing?.trainerId === trainerId && existing.courseId === input.courseId,
+        409,
+        'SESSION_COURSE_LOCKED',
+        'The course cannot be changed when rescheduling a session',
+      );
+    }
     if (sessionId)
       requireCondition(
         await tx.trainingSession.findFirst({
@@ -388,9 +430,10 @@ async function sessionEmails(
   const rows = await tx.trainingAssignment.findMany({
     where: {
       enrollments: { some: { sessionId: session.id } },
-      learningItem: { plan: eligible.plan },
+      ...activeAssignment,
     },
     select: {
+      applicant: { select: { email: true } },
       learningItem: {
         select: {
           plan: {
@@ -404,7 +447,9 @@ async function sessionEmails(
       },
     },
   });
-  const emails = new Set(rows.map((r) => r.learningItem.plan.attempt.target.applicant.email));
+  const emails = new Set(
+    rows.map((r) => r.applicant?.email || r.learningItem!.plan.attempt.target.applicant.email),
+  );
   for (const email of emails)
     await notify(
       tx,
@@ -548,7 +593,7 @@ export async function verifyEnrollment(actorId: string, input: z.infer<typeof en
     });
     await notify(
       tx,
-      assignment.learningItem.plan.attempt.target.applicant.email,
+      assignment.learningItem!.plan.attempt.target.applicant.email,
       'Training enrollment confirmed',
       `${current.title}\nStarts: ${current.startsAt.toISOString()} (UTC)\nLocation: ${current.location}`,
     );
@@ -604,8 +649,9 @@ export async function recordProgress(
     await approved(tx, trainerId);
 
     const assignment = await tx.trainingAssignment.findFirst({
-      where: { id: assignmentId, trainerId, learningItem: { plan: eligible.plan } },
+      where: { id: assignmentId, trainerId, ...activeAssignment },
       include: {
+        applicant: { select: { id: true, email: true } },
         enrollments: {
           where: { session: { cancelledAt: null } },
           select: { session: { select: { endsAt: true } } },
@@ -649,13 +695,13 @@ export async function recordProgress(
       'Sign off after an enrolled session ends',
     );
     const { learningItem } = assignment;
-    const { attempt } = learningItem.plan;
-    await userLock(tx, attempt.target.applicantId);
+    const attempt = learningItem?.plan.attempt;
+    await userLock(tx, assignment.applicant?.id || attempt!.target.applicantId);
     await tx.trainingAssignment.update({
       where: { id: assignmentId },
       data: { ...input, ...(completed ? { signedOffAt: now } : {}) },
     });
-    if (completed) {
+    if (completed && learningItem && attempt) {
       await tx.learningPlanItem.update({
         where: { id: learningItem.id },
         data: { status: 'COMPLETED', completedAt: now },

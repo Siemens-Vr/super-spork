@@ -4,6 +4,7 @@ import { admin, authenticate, authorize, verified } from '../middleware/authenti
 import { requireCondition } from '../errors/app-error.js';
 import { email as accountEmail } from '../validators/auth.schema.js';
 import * as hiring from '../services/hiring.service.js';
+import { interviewStage } from '../validators/hiring.schema.js';
 
 export const employerRouter = Router();
 employerRouter.use(
@@ -65,7 +66,7 @@ hiringAdminRouter.post('/employers', authorize('users.manage'), async (req, res)
 });
 hiringAdminRouter.get('/interviews', authorize('assessments.review'), async (req, res) => {
   const { page, stage } = hiring.paging
-    .extend({ stage: z.enum(['READY', 'SCHEDULED', 'RECORDED']).default('READY') })
+    .extend({ stage: interviewStage.default('READY') })
     .parse(req.query);
   res.json({ data: await hiring.interviewQueue(page, stage) });
 });
@@ -82,13 +83,25 @@ hiringAdminRouter.put(
   },
 );
 hiringAdminRouter.post(
+  '/interviews/:attemptId/retry',
+  authorize('assessments.review'),
+  async (req, res) => {
+    await hiring.retryInterview(
+      req.principal!.id,
+      z.uuid().parse(req.params.attemptId),
+      hiring.retryScheduling.parse(req.body),
+    );
+    res.status(204).end();
+  },
+);
+hiringAdminRouter.post(
   '/interviews/:attemptId/outcome',
   authorize('assessments.review'),
   async (req, res) => {
     await hiring.recordInterview(
       req.principal!.id,
       z.uuid().parse(req.params.attemptId),
-      hiring.outcome.parse(req.body).outcome,
+      hiring.outcome.parse(req.body),
     );
     res.status(204).end();
   },

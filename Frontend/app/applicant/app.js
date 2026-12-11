@@ -22,21 +22,41 @@ import { createBookingStore } from '../../context/bookings.js';
 import { createCareerStore } from '../../context/careers.js';
 
 import { createAssessmentStore } from '../../context/assessment.js';
+import { createAssessmentTimer } from '../../context/assessment-timer.js';
+import { createDirectLearningStore } from '../../context/direct-learning.js';
+import { createCourseOutlineDialogs } from '../../context/course-dialog.js';
 import { createLearningStore } from '../../context/learning.js';
 import { createAssessmentDevices } from '../../context/assessment-devices.js';
+const courseOutlineDialogs = createCourseOutlineDialogs();
 const reviewNotifications = createReviewNotifications({ client: api, currentUser, onUnauthorized: () => { void initializeAuth(render); } });
 const assessmentRoutes = new Set(['preflight', 'assessment', 'results']);
+const directLearningStore = createDirectLearningStore({ client: api, onChange: () => { if (getRoute() === 'learning') render(); }, onUnauthorized: () => { void initializeAuth(render); } });
 const learningStore = createLearningStore({ client: api, onChange: () => { if (getRoute() === 'learning') render(); }, onUnauthorized: () => { void initializeAuth(render); } });
-const assessmentStore = createAssessmentStore({ client: api, onChange: () => { if (assessmentStore.snapshot().session?.status === 'COMPLETED') { bookingStore.reset(); careerStore.reset(); learningStore.reset(); } if (assessmentRoutes.has(getRoute())) render(); }, onUnauthorized: () => { void initializeAuth(render); } });
-const assessmentDevices = createAssessmentDevices({ store: assessmentStore, active: () => assessmentRoutes.has(getRoute()) && !!currentUser(), questionsActive: () => getRoute() === 'assessment' && !!currentUser() });
+function refreshAssessmentView() {
+  if (!assessmentRoutes.has(getRoute())) return;
+  const focused = document.activeElement;
+  const audioControl = focused?.getAttribute('data-assessment-audio-control');
+  const answer = focused?.id === 'answer' ? { start: focused.selectionStart, end: focused.selectionEnd, direction: focused.selectionDirection, scroll: focused.scrollTop } : null;
+  render();
+  const next = ['speaker', 'automatic', 'dictation'].includes(audioControl) ? document.querySelector(`[data-assessment-audio-control="${audioControl}"]`) : answer ? document.getElementById('answer') : null;
+  if (next && !next.matches(':disabled')) {
+    next.focus({ preventScroll: true });
+    if (answer) { next.setSelectionRange(answer.start, answer.end, answer.direction); next.scrollTop = answer.scroll; }
+  }
+}
+const assessmentStore = createAssessmentStore({ client: api, onChange: () => { if (assessmentStore.snapshot().session?.status === 'COMPLETED') { bookingStore.reset(); careerStore.reset(); learningStore.reset(); } refreshAssessmentView(); }, onUnauthorized: () => { void initializeAuth(render); } });
+const assessmentDevices = createAssessmentDevices({ store: assessmentStore, client: api, active: () => assessmentRoutes.has(getRoute()) && !!currentUser(), questionsActive: () => getRoute() === 'assessment' && !!currentUser() });
 
-const bookingStore = createBookingStore({ client: api, onChange: () => { if (['booking', 'dashboard'].includes(getRoute())) render(); }, onUnauthorized: () => { void initializeAuth(render); } });
+const assessmentTimer = createAssessmentTimer({ snapshot: () => assessmentStore.snapshot(), active: () => getRoute() === 'assessment' && !!currentUser(), onExpired: () => render() });
+
+const bookingStore = createBookingStore({ client: api, onChange: () => { if (['booking', 'dashboard', 'target'].includes(getRoute())) render(); }, onUnauthorized: () => { void initializeAuth(render); } });
 
 const careerRoutes = new Set(['careers', 'career', 'target']);
 const careerStore = createCareerStore({
   client: api,
   onChange: () => { if (careerRoutes.has(getRoute()) || getRoute() === 'booking') render(); },
   onUnauthorized: () => { void initializeAuth(render); },
+  onPrepared: () => { bookingStore.reset(); },
   onAbandoned: () => { bookingStore.reset(); assessmentDevices.reset(); assessmentStore.reset(); if (getRoute() === 'target') navigate('/careers'); },
 });
 
@@ -111,7 +131,7 @@ const field=(label,name,value='',type='text')=>
     `<div class="field">
 <label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" value="${escape(value)}" required></div>`;
 function documents(){return renderDocumentSummary(pageContext());}
-const navigation=[['dashboard','Overview','grid'],['onboarding','My profile','user'],['documents','My documents','file'],['careers','Explore careers','career'],['booking','Assessments','calendar'],['results','My results','chart'],['learning','Learning plan','book']];
+const navigation=[['dashboard','Overview','grid'],['onboarding','My profile','user'],['documents','My documents','file'],['careers','Explore careers','career'],['booking','Assessments','calendar'],['results','My results','chart'],['learning','Learning & training','book']];
 let route='dashboard';
 function shell(body) {
   document.getElementById('app').innerHTML = dashboardLayout({
@@ -154,7 +174,7 @@ document.addEventListener('keydown', event => {
 
 const titles={onboarding:'My profile',document:'Document details',upload:'Upload document',target:'Career target',career:'Career details',preflight:'Device check',assessment:'Assessment room',settings:'Account settings',login:'Sign in',register:'Register',help:'Help center',privacy:'Privacy policy'};
 
-const pageContext = () => ({ state, assessmentState: assessmentStore.snapshot(), learningState: learningStore.snapshot(), bookingState: bookingStore.snapshot(), documentState: documentStore.snapshot(), routeParams: getRouteParams(), profileState: profileStore.snapshot(), careerState: careerStore.snapshot(), escape, heading, button, card, badge, field, documents, icon, currentUser, careers: careerStore.snapshot().items.map(role => role.title) });
+const pageContext = () => ({ state, assessmentState: assessmentStore.snapshot(), learningState: learningStore.snapshot(), directLearningState: directLearningStore.snapshot(), bookingState: bookingStore.snapshot(), documentState: documentStore.snapshot(), routeParams: getRouteParams(), profileState: profileStore.snapshot(), careerState: careerStore.snapshot(), escape, heading, button, card, badge, field, documents, icon, currentUser, careers: careerStore.snapshot().items.map(role => role.title) });
 const documentDialogs = createDocumentDialogs({
   client: api, store: documentStore, context: pageContext,
   renderShell: documentDialogShell, renderContent: documentDialog,
@@ -176,17 +196,18 @@ const results = () => renderResults(pageContext());
 const learning = () => renderLearning(pageContext());
 const settings = () => renderSettings(pageContext());
 
-function render(){route=getRoute();reviewNotifications.sync();
+function render(){courseOutlineDialogs.reset();route=getRoute();reviewNotifications.sync();
     
-    const gate=authGate(route);if(gate!==null){documentDialogs.reset();assessmentDevices.reset();assessmentStore.reset();learningStore.reset();profileStore.reset();documentStore.reset();bookingStore.reset();careerStore.reset();state.career='Choose a career';state.prepared=false;document.getElementById('app').innerHTML=gate;document.title=`${route} · VML NEXUS`;return;}
+    const gate=authGate(route);if(gate!==null){assessmentTimer.stop();documentDialogs.reset();assessmentDevices.reset();assessmentStore.reset();learningStore.reset();directLearningStore.reset();profileStore.reset();documentStore.reset();bookingStore.reset();careerStore.reset();state.career='Choose a career';state.prepared=false;document.getElementById('app').innerHTML=gate;document.title=`${route} · VML NEXUS`;return;}
     if (documentRoutes.has(route) || route === 'dashboard') {
       void documentStore.load(currentUser()?.id);
       const id = getRouteParams().get(route === 'upload' ? 'replace' : 'id');
       if ((route === 'document' || route === 'upload') && id) void documentStore.select(id);
     }
     if (assessmentRoutes.has(route)) void assessmentStore.load(currentUser()?.id, getRouteParams().get('booking') || '');
+    if (route === 'learning') void directLearningStore.load(currentUser()?.id);
     if (route === 'learning') void learningStore.load(currentUser()?.id, getRouteParams().get('booking') || '');
-    if (['booking', 'dashboard'].includes(route)) void bookingStore.load(currentUser()?.id);
+    if (['booking', 'dashboard'].includes(route) || route === 'target' && ['PREPARED', 'IN_PROGRESS'].includes(careerStore.snapshot().activeTarget?.status)) void bookingStore.load(currentUser()?.id);
     if (route === 'onboarding') void profileStore.load(currentUser()?.id);
     if (careerRoutes.has(route) || route === 'booking') {
       void careerStore.load(currentUser()?.id);
@@ -200,12 +221,12 @@ function render(){route=getRoute();reviewNotifications.sync();
       state.career = active?.jobRole.title || data.detail?.title || 'Choose a career';
       state.prepared = !!active && ['PREPARED', 'IN_PROGRESS'].includes(active.status);
     }
-    const pages={dashboard,onboarding:profile,documents:documentPage,document:documentDetail,upload,careers:explore,career,target,booking,preflight,assessment,results,learning,settings,login:auth,register:auth,'register/google':auth,'verify-email':auth,'forgot-password':auth,'reset-password':auth,mfa:auth,help:()=>heading('How can we help?','A little guidance for your next step.')+card('Your journey, explained','<h3>Can I continue while documents are reviewed?</h3><p>Yes. After identity submission you can explore careers. Booking requires a clean identity scan and any additional checks required by your assessment policy.</p><h3 class="mt">Can I change my career?</h3><p>Draft targets are editable. Preparation locks your choices. Complete or appropriately abandon the current target before selecting a new career.</p><h3 class="mt">Are AI scores final?</h3><p>No. An authorized assessor must review and publish final results.</p>'),privacy:()=>heading('Privacy information','A transparent view of this preview.')+card('Demo data & local storage','<p>Your assessment bookings, confirmed answers, results and learning progress are saved to your backend account. Some other dashboard records remain illustrative. Login, registration, verification and password recovery send the supplied account details to the configured backend. My profile loads and saves your personal and academic details through the backend. Explore careers loads the career catalogue and saves your assessment target through the backend. My documents uploads your files and supporting details to private backend storage and displays their scan and verification history. Passwords and session tokens are not stored by this frontend. Other dashboard records remain illustrative. Use Account settings to reset locally saved choices.</p><p class="mt">The production privacy notice must be approved by the institution before real applicant data is collected.</p>')};shell((pages[route]||(()=>heading('Page not found','This page is not available.')+button('Back to overview','dashboard')))());assessmentDevices.attach();document.title=`${titles[route]||navigation.find(n=>n[0]===route)?.[1]||'Workspace'} · VML NEXUS`;}
+    const pages={dashboard,onboarding:profile,documents:documentPage,document:documentDetail,upload,careers:explore,career,target,booking,preflight,assessment,results,learning,settings,login:auth,register:auth,'register/google':auth,'verify-email':auth,'forgot-password':auth,'reset-password':auth,mfa:auth,help:()=>heading('How can we help?','A little guidance for your next step.')+card('Your journey, explained','<h3>Can I continue while documents are reviewed?</h3><p>Yes. After identity submission you can explore careers. Booking requires a clean identity scan and any additional checks required by your assessment policy.</p><h3 class="mt">Can I change my career?</h3><p>Draft targets are editable. Preparation locks your choices. Complete or appropriately abandon the current target before selecting a new career.</p><h3 class="mt">Are AI scores final?</h3><p>No. An authorized assessor must review and publish final results.</p>'),privacy:()=>heading('Privacy information','A transparent view of this preview.')+card('Demo data & local storage','<p>Your assessment bookings, confirmed answers, results and learning progress are saved to your backend account. Some other dashboard records remain illustrative. Login, registration, verification and password recovery send the supplied account details to the configured backend. My profile loads and saves your personal and academic details through the backend. Explore careers loads the career catalogue and saves your assessment target through the backend. My documents uploads your files and supporting details to private backend storage and displays their scan and verification history. Passwords and session tokens are not stored by this frontend. Other dashboard records remain illustrative. Use Account settings to reset locally saved choices.</p><p class="mt">The production privacy notice must be approved by the institution before real applicant data is collected.</p>')};shell((pages[route]||(()=>heading('Page not found','This page is not available.')+button('Back to overview','dashboard')))());assessmentDevices.attach();assessmentTimer.sync();document.title=`${titles[route]||navigation.find(n=>n[0]===route)?.[1]||'Workspace'} · VML NEXUS`;}
 function toast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),4500)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;if(a==='menu'){menuOpen=!menuOpen;syncMenu();if(menuOpen)document.querySelector('#workspace-sidebar a')?.focus();}if(a==='close-menu')closeMenu(true);if(a==='notifications')reviewNotifications.open();if(a==='reset'){localStorage.removeItem('nexus-demo');location.reload()}if(a==='catalogue')toast(`${b.dataset.value} management is a page preview. Editing requires API integration.`);if(a==='review')toast(`This ${b.dataset.value} is an illustrative record. No live data has been loaded.`)});
 document.addEventListener('input',e=>{if(e.target.id==='career-search'){let count=0;document.querySelectorAll('[data-career]').forEach(el=>{el.hidden=!el.dataset.career.includes(e.target.value.toLowerCase());if(!el.hidden)count++});document.getElementById('no-careers').hidden=!!count}});
 document.addEventListener('change',e=>{if(e.target.matches('[data-learning]')){state.learning[Number(e.target.dataset.learning)]=e.target.checked;persist();render()}});
-document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;if(id==='profile-form'){void profileStore.save(Object.fromEntries(new FormData(e.target)));}if(id==='upload-form'&&!e.target.closest('[data-document-dialog]')){void documentStore.upload(new FormData(e.target),e.target.dataset.replacesId||undefined).then(saved=>{if(saved&&getRoute()==='upload')navigate('/documents');});}if(id==='document-evidence-form'&&!e.target.closest('[data-document-dialog]')){void documentStore.evidence(e.target.dataset.documentId,Object.fromEntries(new FormData(e.target)));}if(id==='target-form'){void careerStore.prepare().then(saved=>{if(saved){bookingStore.reset();if(getRoute()==='target')toast('Career target saved and prepared.');}});}if(id==='preflight-form'){const input=Object.fromEntries(new FormData(e.target));assessmentStore.device('speakerConfirmed',!!input.speakerConfirmed);void assessmentStore.action('start',{confirmed:!!input.confirmed,privacyAcknowledged:!!input.privacyAcknowledged,audioProcessingConsent:!!input.audioProcessingConsent,mode:assessmentStore.snapshot().preflight.policy.allowText?'TEXT':'VOICE'}).then(ok=>{if(ok&&getRoute()==='preflight')navigate('/assessment?booking='+encodeURIComponent(assessmentStore.snapshot().bookingId));});}if(id==='skip-assessment-form'){void assessmentStore.action('skip');}if(id==='answer-form'){assessmentStore.draft(document.getElementById('answer').value);void assessmentStore.action('answer');}if(id==='admin-form')toast('Availability preview complete. No backend window has been published.');});
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;if(id==='profile-form'){void profileStore.save(Object.fromEntries(new FormData(e.target)));}if(id==='upload-form'&&!e.target.closest('[data-document-dialog]')){void documentStore.upload(new FormData(e.target),e.target.dataset.replacesId||undefined).then(saved=>{if(saved&&getRoute()==='upload')navigate('/documents');});}if(id==='document-evidence-form'&&!e.target.closest('[data-document-dialog]')){void documentStore.evidence(e.target.dataset.documentId,Object.fromEntries(new FormData(e.target)));}if(id==='target-form'){void careerStore.prepare().then(saved=>{if(saved){if(getRoute()==='target')toast('Career target saved and prepared.');}});}if(id==='preflight-form'){const input=Object.fromEntries(new FormData(e.target));assessmentStore.device('speakerConfirmed',!!input.speakerConfirmed);void assessmentStore.action('start',{confirmed:!!input.confirmed,privacyAcknowledged:!!input.privacyAcknowledged,audioProcessingConsent:!!input.audioProcessingConsent,mode:assessmentStore.snapshot().preflight.policy.allowText?'TEXT':'VOICE'}).then(ok=>{if(ok&&getRoute()==='preflight')navigate('/assessment?booking='+encodeURIComponent(assessmentStore.snapshot().bookingId));});}if(id==='skip-assessment-form'){void assessmentStore.action('skip');}if(id==='answer-form'){assessmentStore.draft(document.getElementById('answer').value);void assessmentStore.action('answer');}if(id==='admin-form')toast('Availability preview complete. No backend window has been published.');});
 document.addEventListener('click',e=>{if(e.target.closest('[data-profile-action=retry]')){void profileStore.load(currentUser()?.id,true);render();}});
 document.addEventListener('change',event=>{
   if(event.target.id!=='document-category')return;
@@ -275,7 +296,7 @@ document.addEventListener('click', event => {
     const owner = currentUser()?.id;
     void bookingStore.mutate('on-demand').then(saved => {
       const data = bookingStore.snapshot();
-      if (saved && owner === currentUser()?.id && data.ownerId === owner && data.reservationId && getRoute() === 'booking') {
+      if (saved && owner === currentUser()?.id && data.ownerId === owner && data.reservationId && ['booking', 'target'].includes(getRoute())) {
         assessmentDevices.reset(); assessmentStore.reset();
         navigate('/preflight?booking=' + encodeURIComponent(data.reservationId));
       }
@@ -305,8 +326,30 @@ document.addEventListener('click', event => {
   if (action === 'stop-dictation') assessmentDevices.stop();
 });
 window.addEventListener('app:navigate', () => { if (!['preflight', 'assessment'].includes(getRoute())) assessmentDevices.reset(); });
-window.addEventListener('pagehide', () => assessmentDevices.reset());
+window.addEventListener('pagehide', () => { assessmentTimer.stop(); assessmentDevices.reset(); });
+window.addEventListener('pageshow', () => assessmentTimer.sync());
+document.addEventListener('visibilitychange', () => assessmentTimer.sync());
 window.addEventListener('offline', () => {
   const s = assessmentStore.snapshot();
   if (s.session && assessmentRoutes.has(getRoute())) { void api.assessmentEvent(s.session.id, 'DISCONNECTED').catch(() => {}); assessmentStore.message('Connection lost. Confirmed answers are saved; reload the saved session after reconnecting.'); }
+});
+
+document.addEventListener('input', event => {
+  const form = event.target.closest('[data-direct-form="request"]');
+  if (form) directLearningStore.draft(form.dataset.session, form.elements.reference.value);
+});
+document.addEventListener('submit', event => {
+  const form = event.target.closest('[data-direct-form]');
+  if (!form) return;
+  event.preventDefault();
+  const body = Object.fromEntries(new FormData(form));
+  if (form.dataset.directForm === 'request') void directLearningStore.request(form.dataset.session, body.reference);
+  if (form.dataset.directForm === 'search') { void directLearningStore.load(currentUser()?.id, true, body.search, 1); render(); }
+});
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-direct-action]');
+  if (!button || button.disabled) return;
+  const current = directLearningStore.snapshot();
+  const page = button.dataset.directAction === 'next' ? current.page + 1 : button.dataset.directAction === 'previous' ? Math.max(1, current.page - 1) : current.page;
+  void directLearningStore.load(currentUser()?.id, true, current.search, page); render();
 });

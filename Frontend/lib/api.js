@@ -15,12 +15,17 @@ export function createApi({ base = config.apiBase, fetcher = globalThis.fetch } 
     let response;
     try {
       response = await fetcher(`${base}${path}`, {
-        ...options, credentials: 'include', signal: AbortSignal.timeout(responseType === 'blob' || options.body instanceof FormData ? 120000 : timeoutMs),
+        ...options, credentials: 'include', signal: AbortSignal.any([AbortSignal.timeout(['blob', 'audio'].includes(responseType) || options.body instanceof FormData ? 120000 : timeoutMs), ...(options.signal ? [options.signal] : [])]),
       });
     } catch {
       throw new ApiError('Unable to reach the server. Check your connection and try again.');
     }
     if (response.status === 204) return null;
+    if (response.ok && responseType === 'audio') {
+      const blob = await response.blob();
+      if (!['audio/wav', 'audio/x-wav', 'audio/wave'].includes(blob.type.split(';')[0]) || blob.size < 44 || blob.size > 8 * 1024 * 1024) throw new ApiError('The voice service returned invalid audio. Retry reading the question.', response.status, 'TTS_RESPONSE_INVALID');
+      return { blob };
+    }
     if (response.ok && responseType === 'blob') {
       const blob = await response.blob();
       if (!['application/pdf', 'image/jpeg', 'image/png'].includes(blob.type)) throw new ApiError('The server returned an unexpected file type.', response.status);
@@ -44,13 +49,13 @@ export function createApi({ base = config.apiBase, fetcher = globalThis.fetch } 
     }).finally(() => { csrfPending = undefined; });
     return csrfPending;
   }
-  async function request(path, { method = 'GET', body, responseType = 'json', idempotencyKey, timeoutMs = 20000 } = {}) {
+  async function request(path, { method = 'GET', body, responseType = 'json', idempotencyKey, timeoutMs = 20000, signal } = {}) {
     const headers = { Accept: 'application/json' };
     if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
     if (method !== 'GET') headers['X-CSRF-Token'] = await token();
     const multipart = body instanceof FormData;
     if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
-    const options = { method, headers, ...(body !== undefined ? { body: multipart ? body : JSON.stringify(body) } : {}) };
+    const options = { method, headers, ...(signal ? { signal } : {}), ...(body !== undefined ? { body: multipart ? body : JSON.stringify(body) } : {}) };
     try { return await send(path, options, responseType, timeoutMs); }
     catch (error) {
       // Only a CSRF rejection is retried; failed login/register requests are never replayed.
@@ -100,6 +105,8 @@ export function createApi({ base = config.apiBase, fetcher = globalThis.fetch } 
       const body = new FormData(); body.set('audio', audio, 'response.wav');
       return request(`/assessment-sessions/${encodeURIComponent(id)}/audio/transcribe`, { method: 'POST', body });
     },
+    assessmentSpeech: (id, messageId, signal) => request(`/assessment-sessions/${encodeURIComponent(id)}/speech/synthesize`, { method: 'POST', body: { messageId }, responseType: 'audio', signal }),
+    assessmentSpeakerTest: (bookingId, signal) => request('/assessment-sessions/speech/test', { method: 'POST', body: { bookingId }, responseType: 'audio', signal }),
     assessmentEvent: (id, kind) => request(`/assessment-sessions/${encodeURIComponent(id)}/events`, { method: 'POST', body: { kind } }),
     assessmentAttempt: id => request(`/assessments/attempts/${encodeURIComponent(id)}`),
     learningPlan: id => request(`/assessments/learning-plans/${encodeURIComponent(id)}`),

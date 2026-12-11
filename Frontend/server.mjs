@@ -31,6 +31,7 @@ const paths = [
 const files = Object.fromEntries(paths.map(path => [
   `/${path}`, [new URL(path, root), path.endsWith('.css') ? 'text/css' : 'text/javascript'],
 ]));
+files['/favicon.svg'] = [new URL('assets/favicon.svg', root), 'image/svg+xml'];
 files['/'] = [new URL(`app/${portal}/index.html`, root), 'text/html'];
 const authPaths = new Set(['/login', '/signup', '/register', '/forgot-password', '/reset-password', '/verify-email', '/register/google', '/auth/google/callback']);
 const pagePaths = new Set(portal === 'applicant'

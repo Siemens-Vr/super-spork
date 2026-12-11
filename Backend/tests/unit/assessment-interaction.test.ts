@@ -99,6 +99,7 @@ describe('assessment interaction contracts', () => {
     env.AI_PROVIDER = 'compatible';
     const response = {
       action: 'COMPLETE',
+      responseKind: 'RELEVANT',
       message: 'Your technical response has been recorded.',
       evaluations: [
         {
@@ -140,6 +141,7 @@ describe('assessment interaction contracts', () => {
                 message: {
                   content: JSON.stringify({
                     action: 'FOLLOW_UP',
+                    responseKind: 'RELEVANT',
                     message: 'Tell me more about the measurements.',
                     evaluations: [],
                   }),
@@ -167,6 +169,7 @@ describe('assessment interaction contracts', () => {
                   message: {
                     content: JSON.stringify({
                       action: 'FOLLOW_UP',
+                      responseKind: 'RELEVANT',
                       message: 'One more unrelated question would exceed the approved limit.',
                       evaluations: [],
                     }),
@@ -190,6 +193,7 @@ describe('assessment interaction contracts', () => {
                 message: {
                   content: JSON.stringify({
                     action: 'COMPLETE',
+                    responseKind: 'RELEVANT',
                     message: 'Your response has been recorded.',
                     evaluations: [
                       {
@@ -309,5 +313,217 @@ describe('response relevance and explicit skips', () => {
     expect(JSON.parse(payload.messages[1].content).forceComplete).toBe(true);
     expect(payload.messages[0].content).toContain('Short technically valid answers');
     expect(payload.messages[0].content).toContain('never word count');
+  });
+});
+
+describe('backend question synthesis', () => {
+  it('sends the displayed text, configured model and female voice and requires real WAV bytes', async () => {
+    const { speechProviders } = await import('../../src/integrations/speech/providers.js');
+    const saved = {
+      provider: env.TTS_PROVIDER,
+      base: env.TTS_BASE_URL,
+      model: env.TTS_MODEL,
+      voice: env.TTS_VOICE,
+    };
+    env.TTS_PROVIDER = 'compatible';
+    env.TTS_BASE_URL = 'http://localhost:8880/v1';
+    env.TTS_MODEL = 'kokoro';
+    env.TTS_VOICE = 'af_bella';
+    const audio = Buffer.alloc(46);
+    audio.write('RIFF');
+    audio.write('WAVE', 8);
+    const fetcher = vi.fn().mockResolvedValue(new Response(audio));
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      expect(
+        await speechProviders.synthesize('Explain how you would isolate the PLC safely.'),
+      ).toEqual(audio);
+      expect(fetcher.mock.calls[0]![0]).toBe('http://localhost:8880/v1/audio/speech');
+      expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toMatchObject({
+        model: 'kokoro',
+        voice: 'af_bella',
+        input: 'Explain how you would isolate the PLC safely.',
+        response_format: 'wav',
+      });
+      fetcher.mockResolvedValueOnce(Response.json({ error: 'not audio' }));
+      await expect(speechProviders.synthesize('Question')).rejects.toMatchObject({
+        code: 'TTS_RESPONSE_INVALID',
+      });
+    } finally {
+      env.TTS_PROVIDER = saved.provider;
+      env.TTS_BASE_URL = saved.base;
+      env.TTS_MODEL = saved.model;
+      env.TTS_VOICE = saved.voice;
+    }
+  });
+});
+
+describe('mandatory classification and ordinary interview assistance', () => {
+  const mockOutput = (output: object) => {
+    env.AI_PROVIDER = 'compatible';
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] }),
+        ),
+    );
+  };
+  it.each(['REPEAT_REQUEST', 'TIME_REQUEST', 'PROCESS_QUESTION'])(
+    'accepts empty or omitted unused messages for %s without relaxing action or score checks',
+    async (responseKind) => {
+      for (const message of ['', undefined]) {
+        mockOutput({
+          action: 'FOLLOW_UP',
+          responseKind,
+          evaluations: [],
+          ...(message !== undefined ? { message } : {}),
+        });
+        await expect(interviewer.invoke({ ...input, clarificationUsed: true })).resolves.toEqual({
+          action: 'FOLLOW_UP',
+          responseKind,
+          message: '',
+          evaluations: [],
+        });
+      }
+      mockOutput({ action: 'COMPLETE', responseKind, message: '', evaluations: [] });
+      await expect(interviewer.invoke(input)).rejects.toMatchObject({
+        code: 'AI_PROVIDER_RESPONSE_INVALID',
+      });
+      mockOutput({
+        action: 'FOLLOW_UP',
+        responseKind,
+        message: '',
+        evaluations: [
+          {
+            competencyId,
+            score: 0,
+            evidence: 'Operational assistance must never produce a score.',
+          },
+        ],
+      });
+      await expect(interviewer.invoke(input)).rejects.toMatchObject({
+        code: 'AI_PROVIDER_RESPONSE_INVALID',
+      });
+    },
+  );
+  it.each(['RELEVANT', 'CLARIFICATION_REQUEST'])(
+    'still requires valid generated content for %s',
+    async (responseKind) => {
+      for (const message of ['', '   ', undefined, 'Short']) {
+        mockOutput({
+          action: 'FOLLOW_UP',
+          responseKind,
+          evaluations: [],
+          ...(message !== undefined ? { message } : {}),
+        });
+        await expect(interviewer.invoke({ ...input, followups: 0 })).rejects.toMatchObject({
+          code: 'AI_PROVIDER_RESPONSE_INVALID',
+        });
+      }
+    },
+  );
+  it('keeps backend-authored assistance strict, typed and bounded', async () => {
+    for (const extra of [
+      { message: null },
+      { message: 42 },
+      { message: 'x'.repeat(2501) },
+      { extra: true },
+    ]) {
+      mockOutput({
+        action: 'FOLLOW_UP',
+        responseKind: 'REPEAT_REQUEST',
+        evaluations: [],
+        ...extra,
+      });
+      await expect(interviewer.invoke(input)).rejects.toMatchObject({
+        code: 'AI_PROVIDER_RESPONSE_INVALID',
+      });
+    }
+  });
+  it('retains completion score, evidence and exact competency coverage checks', async () => {
+    const valid = {
+      competencyId,
+      score: 75,
+      evidence: 'Confirmed safe diagnosis identifies the required measurement.',
+    };
+    for (const evaluations of [
+      [{ ...valid, score: -1 }],
+      [{ ...valid, score: 101 }],
+      [{ ...valid, score: 70.5 }],
+      [{ ...valid, evidence: '' }],
+      [],
+      [valid, valid],
+      [{ ...valid, competencyId: '33333333-3333-4333-8333-333333333333' }],
+    ]) {
+      mockOutput({
+        action: 'COMPLETE',
+        responseKind: 'RELEVANT',
+        message: 'This evidence has been recorded.',
+        evaluations,
+      });
+      await expect(interviewer.invoke(input)).rejects.toMatchObject({
+        code: 'AI_PROVIDER_RESPONSE_INVALID',
+      });
+    }
+  });
+  it('rejects absent or unknown response classifications instead of assuming relevance', async () => {
+    const output = {
+      action: 'COMPLETE',
+      message: 'This response has been recorded.',
+      evaluations: [
+        { competencyId, score: 75, evidence: 'Confirmed evidence of safe diagnostic reasoning.' },
+      ],
+    };
+    for (const classification of [undefined, 'UNKNOWN']) {
+      mockOutput({ ...output, ...(classification ? { responseKind: classification } : {}) });
+      await expect(interviewer.invoke(input)).rejects.toMatchObject({
+        code: 'AI_PROVIDER_RESPONSE_INVALID',
+      });
+    }
+  });
+  it.each(['REPEAT_REQUEST', 'CLARIFICATION_REQUEST', 'TIME_REQUEST', 'PROCESS_QUESTION'])(
+    'allows %s after both technical and unrelated-answer limits without an evaluation',
+    async (responseKind) => {
+      const output = {
+        action: 'FOLLOW_UP',
+        responseKind,
+        message: 'Please continue with the same technical question.',
+        evaluations: [],
+      };
+      mockOutput(output);
+      await expect(
+        interviewer.invoke({
+          ...input,
+          clarificationUsed: true,
+          technicalPrompt: 'Which measurement would you take next?',
+        }),
+      ).resolves.toEqual(output);
+      const call = vi.mocked(fetch).mock.calls[0]!;
+      expect(
+        JSON.parse(JSON.parse(String(call[1]!.body)).messages[1].content).technicalPrompt,
+      ).toBe('Which measurement would you take next?');
+    },
+  );
+  it('rejects assistance that completes a scenario or proposes a score', async () => {
+    mockOutput({
+      action: 'COMPLETE',
+      responseKind: 'TIME_REQUEST',
+      message: 'This must not finish the scenario.',
+      evaluations: [{ competencyId, score: 0, evidence: 'There is no technical response here.' }],
+    });
+    await expect(interviewer.invoke(input)).rejects.toMatchObject({
+      code: 'AI_PROVIDER_RESPONSE_INVALID',
+    });
+    mockOutput({
+      action: 'FOLLOW_UP',
+      responseKind: 'REPEAT_REQUEST',
+      message: 'Please repeat the question safely.',
+      evaluations: [{ competencyId, score: 0, evidence: 'Assistance must not be graded.' }],
+    });
+    await expect(interviewer.invoke(input)).rejects.toMatchObject({
+      code: 'AI_PROVIDER_RESPONSE_INVALID',
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { expireBookingsForUser } from './assessment-lifecycle.service.js';
 import { setupExpiresAt } from './assessment-on-demand-policy.js';
+import { publicInterviewSelect } from './hiring.service.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { prisma, userLock, type Tx } from '../config/prisma.js';
@@ -48,7 +49,7 @@ const attemptInclude = {
       },
     },
   },
-  mockInterview: { select: { scheduledAt: true, instructions: true, outcome: true } },
+  mockInterviews: { select: publicInterviewSelect, orderBy: { round: 'desc' } },
 } satisfies Prisma.AssessmentAttemptInclude;
 
 export async function getTarget(applicantId: string, id: string, tx: Tx = prisma) {
@@ -444,8 +445,12 @@ export async function getAttempt(applicantId: string, id: string, asAdmin = fals
   });
   requireCondition(attempt, 404, 'NOT_FOUND', 'Assessment attempt not found');
   // Completion retry hashes and keys are internal, not applicant-facing data.
-  const { completionKey: _key, completionHash: _hash, ...data } = attempt;
-  return data;
+  const { completionKey: _key, completionHash: _hash, mockInterviews, ...data } = attempt;
+  return {
+    ...data,
+    mockInterview: mockInterviews[0] ?? null,
+    mockInterviewHistory: mockInterviews,
+  };
 }
 export async function startAttempt(applicantId: string, id: string) {
   await prisma.$transaction(async (tx) => {

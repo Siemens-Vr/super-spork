@@ -1,3 +1,4 @@
+import { seedCourses } from './seed-courses.js';
 import { prisma } from '../src/config/prisma.js';
 import { seedInstitutions } from './seed-institutions.js';
 import { seedIndustries } from './seed-industries.js';
@@ -128,6 +129,7 @@ export async function seed() {
         update: {},
       });
   }
+  await seedCourses();
   await seedAssessmentScenarios();
   await seedInstitutions();
   await seedCompanies();

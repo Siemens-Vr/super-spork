@@ -23,6 +23,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:industries": "tsx prisma/seed-industries.ts",
     "db:seed:companies": "tsx prisma/seed-companies.ts",
+    "db:seed:courses": "tsx prisma/seed-courses.ts",
     "db:seed:institutions": "tsx prisma/seed-institutions.ts",
     "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
     "docs:generate": "tsx scripts/generate-openapi.ts",

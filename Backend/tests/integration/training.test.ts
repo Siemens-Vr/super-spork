@@ -222,15 +222,19 @@ suite('training delivery on PostgreSQL', () => {
       expect.arrayContaining([expect.objectContaining({ id: plan.attemptId })]),
     );
     await scheduleInterview(t1.id, plan.attemptId, {
+      interviewId: null,
       scheduledAt: new Date(Date.now() + 3600000).toISOString(),
       instructions: 'Meet at Lab A',
     });
     expect((await shortlist(career.id, 1)).rows).toEqual([]);
-    await prisma.mockInterview.update({
-      where: { attemptId: plan.attemptId },
+    const mockInterview = await prisma.mockInterview.update({
+      where: { attemptId_round: { attemptId: plan.attemptId, round: 1 } },
       data: { scheduledAt: new Date(Date.now() - 3600000) },
     });
-    await recordInterview(t1.id, plan.attemptId, 'PASSED');
+    await recordInterview(t1.id, plan.attemptId, {
+      interviewId: mockInterview.id,
+      outcome: 'PASSED',
+    });
     const employer = await user('employer-one');
     const otherEmployer = await user('employer-two');
     const found = (await shortlist(career.id, 1)).rows;
@@ -265,14 +269,18 @@ suite('training delivery on PostgreSQL', () => {
       90,
     );
     await scheduleInterview(t1.id, initialPlan.attemptId, {
+      interviewId: null,
       scheduledAt: new Date(Date.now() + 3600000).toISOString(),
       instructions: 'Meet at Lab B',
     });
-    await prisma.mockInterview.update({
-      where: { attemptId: initialPlan.attemptId },
+    const initialInterview = await prisma.mockInterview.update({
+      where: { attemptId_round: { attemptId: initialPlan.attemptId, round: 1 } },
       data: { scheduledAt: new Date(Date.now() - 3600000) },
     });
-    await recordInterview(t1.id, initialPlan.attemptId, 'PASSED');
+    await recordInterview(t1.id, initialPlan.attemptId, {
+      interviewId: initialInterview.id,
+      outcome: 'PASSED',
+    });
     expect((await shortlist(career.id, 1)).rows).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

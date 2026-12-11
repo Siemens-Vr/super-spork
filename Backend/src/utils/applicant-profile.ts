@@ -4,6 +4,7 @@ export const applicantProfileSelect = {
   userId: true,
   country: true,
   discipline: true,
+  currentlyStudying: true,
   consentVersion: true,
   consentAt: true,
   createdAt: true,

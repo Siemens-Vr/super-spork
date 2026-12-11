@@ -30,3 +30,15 @@ test('schedule form sends East Africa Time as UTC and retains values on failure'
 test('admin page exposes teaching skill assignment and real learning item matching',async()=>{
  const {workspace}=setup(async()=>({trainers:[],competencies:[],items:[],total:0,page:1}),'admin');workspace.ensure('admin');await flush();const html=workspace.view();assert.ok(html.includes('Assign teaching skill'));assert.ok(html.includes('No approved trainers yet'));assert.ok(html.includes('No open skill gaps found'));
 });
+
+test('direct learners appear on trainer cards and rosters without an assessment plan', async () => {
+ const session = { id:'session', title:'Paid course', startsAt:'2026-01-01T09:00:00Z', endsAt:'2026-01-01T10:00:00Z', location:'Training room', capacity:10 };
+ const direct = { id:'direct', learningItem:null, applicant:{id:'student',legalName:'Student <learner>',profile:{discipline:'Engineering',currentlyStudying:true}}, progress:'IN_PROGRESS',enrollments:[{session,attendance:'PRESENT'}] };
+ const {workspace}=setup(async()=>[{...group, assignments:[direct],sessions:[session]}]);
+ workspace.ensure('trainer');await flush();const html=workspace.view();
+ assert.match(html,/Student &lt;learner&gt;/);assert.match(html,/Direct enrolment/);assert.match(html,/Verified roster \(1\)/);assert.match(html,/Save progress/);
+});
+test('admin verifies direct payment requests separately from assessed skill gaps', async () => {
+ const {workspace,handlers}=setup(async(path,options)=>path.includes('/requests')&&!options?{items:[{id:'request',paymentReference:'external-reference',applicant:{legalName:'Student',profile:{currentlyStudying:true}},session:{title:'Course',startsAt:'2027-01-01T09:00:00Z'}}],total:1,page:1}:{trainers:[],competencies:[],items:[],total:0,page:1},'admin');
+ workspace.ensure('admin');await flush();const html=workspace.view();assert.match(html,/Currently studying/);assert.match(html,/Verify payment and enrol/);assert.match(html,/external-reference/);assert.ok(handlers.submit);
+});

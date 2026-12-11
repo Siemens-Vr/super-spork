@@ -23,6 +23,17 @@ assessmentSessionRouter.use(
 assessmentSessionRouter.get('/:id', async (req, res) =>
   res.json({ data: await sessions.getSession(req.principal!.id, uuid.parse(req.params.id)) }),
 );
+assessmentSessionRouter.post(
+  '/speech/test',
+  rateLimit('assessment-speech', 60, 3600, true),
+  async (req, res) => {
+    const body = z.object({ bookingId: uuid }).strict().parse(req.body);
+    const audio = await sessions.speakerTest(req.principal!.id, body.bookingId);
+    res.type('audio/wav');
+    res.set('Cache-Control', 'no-store');
+    res.send(audio);
+  },
+);
 assessmentSessionRouter.get('/:id/current-scenario', async (req, res) => {
   const s = await sessions.getSession(req.principal!.id, uuid.parse(req.params.id));
   res.json({
@@ -199,14 +210,19 @@ assessmentInteractionAdminRouter.patch(
   '/scenarios/:id/approve',
   authorize('assessments.manage'),
   async (req, res) => {
-    z.object({ approved: z.literal(true) }).strict().parse(req.body);
+    z.object({ approved: z.literal(true) })
+      .strict()
+      .parse(req.body);
     const id = uuid.parse(req.params.id);
-    const data = await prisma.$transaction(async tx => {
+    const data = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "AssessmentScenario" WHERE id=${id}::uuid FOR UPDATE`;
       const scenario = await tx.assessmentScenario.findUnique({ where: { id } });
       requireCondition(scenario, 404, 'NOT_FOUND', 'Assessment scenario not found');
       if (scenario.approved) return scenario;
-      const approved = await tx.assessmentScenario.update({ where: { id }, data: { approved: true } });
+      const approved = await tx.assessmentScenario.update({
+        where: { id },
+        data: { approved: true },
+      });
       await audit(tx, req.principal!.id, 'assessment.scenario_approved', id);
       return approved;
     });

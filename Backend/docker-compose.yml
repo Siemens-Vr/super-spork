@@ -49,6 +49,19 @@ services:
     image: clamav/clamav:1.4
     ports: ['127.0.0.1:3310:3310']
     volumes: [clamav-data:/var/lib/clamav]
+  kokoro:
+    # Optional local TTS: docker compose --profile speech up -d kokoro
+    # CPU image includes the model; no GPU or separate model volume is needed.
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0
+    profiles: ['speech']
+    restart: unless-stopped
+    ports: ['127.0.0.1:8880:8880']
+    healthcheck:
+      test: ['CMD', 'curl', '--fail', '--silent', 'http://127.0.0.1:8880/v1/audio/voices']
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
 volumes:
   postgres-data:
   redis-data:

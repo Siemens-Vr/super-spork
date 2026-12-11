@@ -136,7 +136,7 @@ test('spoken questions read each current assessor prompt once, support replay an
     Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
     Object.defineProperty(globalThis, 'SpeechRecognition', { configurable: true, value: class { constructor() { listening = this; } start() { order.push('listen'); } abort() { order.push('abort'); } } });
     devices = createAssessmentDevices({ store }); devices.attach(); assert.equal(spoken.length, 0);
-    devices.toggleQuestions(); assert.equal(spoken.length, 1); assert.equal(spoken[0].text, session.messages[0].text);
+    devices.toggleQuestions(); assert.equal(spoken.length, 0); devices.speaker(); assert.equal(spoken.length, 1); assert.equal(spoken[0].text, session.messages[0].text);
     devices.attach(); assert.equal(spoken.length, 1); spoken[0].onend(); assert.equal(state.speaking, false);
     devices.speaker(); assert.equal(spoken.length, 2);
     devices.dictate(); assert.deepEqual(order.slice(-2), ['cancel', 'listen']); assert.equal(state.speaking, false);
@@ -144,7 +144,7 @@ test('spoken questions read each current assessor prompt once, support replay an
     state.session.messages.push({ id: 'answer', role: 'APPLICANT', text: 'Private answer' }, { id: 'next', role: 'AI', text: 'Next question', scenarioIndex: 0 });
     state.session.currentPromptId = 'next'; devices.attach(); assert.equal(spoken.length, 3); assert.equal(spoken[2].text, 'Next question'); assert.ok(order.includes('abort'));
     await staleRecognitionEnd(); // An aborted recognition cannot submit an answer.
-    devices.toggleQuestions(); assert.equal(state.spokenQuestions, false); assert.equal(state.speaking, false);
+    devices.toggleQuestions(); assert.equal(state.spokenQuestions, false); assert.equal(state.speaking, true); devices.stopSpeaking(); assert.equal(state.speaking, false);
     state.session.currentPromptId = 'answer'; devices.attach(); devices.speaker(); assert.equal(spoken.length, 3);
     state.session.status = 'COMPLETED'; devices.attach(); devices.speaker(); assert.equal(spoken.length, 3);
     devices.reset(); assert.equal(state.spokenQuestions, false); spoken[2].onend(); assert.equal(state.speaking, false);
@@ -155,10 +155,10 @@ test('spoken question controls are available in text mode and hidden after compl
   const store = createAssessmentStore({ client: client({ bookingPreflight: async () => ({ ...preflight, session: { id: session.id } }) }) });
   await store.load('owner'); ready(store);
   let html = connectedAssessment(context(store.snapshot()));
-  assert.ok(html.includes('Enable spoken questions')); assert.ok(html.includes('Read question aloud')); assert.ok(html.includes('Stop reading'));
-  store.speech({ spokenQuestions: true }); assert.ok(connectedAssessment(context(store.snapshot())).includes('Turn off spoken questions'));
+  assert.ok(html.includes('Automatically read new questions')); assert.ok(html.includes('Read question')); assert.ok(!html.includes('Stop reading')); assert.match(html, /role="switch"/);
+  store.speech({ spokenQuestions: true }); assert.match(connectedAssessment(context(store.snapshot())), /role="switch"[^>]*checked/);
   store.snapshot().session = { ...session, status: 'COMPLETED' };
-  html = connectedAssessment(context(store.snapshot())); assert.ok(!html.includes('Enable spoken questions')); assert.ok(!html.includes('Read question aloud'));
+  html = connectedAssessment(context(store.snapshot())); assert.ok(!html.includes('Automatically read new questions')); assert.ok(!html.includes('Read question'));
 });
 
 test('identity rejection preflight explains recovery and preserves the booked assessment', async () => {
@@ -189,4 +189,110 @@ test('immediate preflight explains setup deadline and retains device and explici
   assert.match(html, /Your immediate place is reserved until/); assert.match(html, /full assessment duration begins/); assert.doesNotMatch(html, /scheduled end time stays fixed/);
   assert.match(html, /privacyAcknowledged/); assert.match(html, /Check camera/);
   assert.equal(await store.action('start', { confirmed: true, privacyAcknowledged: true, mode: 'TEXT' }), false); assert.equal(starts, 0);
+});
+
+test('AI and network failures render recovery controls and resume the saved answer without duplication', async () => {
+  for (const code of ['NETWORK_ERROR', 'AI_PROVIDER_UNAVAILABLE', 'AI_PROVIDER_RESPONSE_INVALID']) {
+    const calls = []; let failed = true;
+    const store = createAssessmentStore({
+      client: client({
+        bookingPreflight: async () => ({ ...preflight, session: { id: session.id } }),
+        assessmentResponse: async (id, body, key) => {
+          calls.push({ id, body, key });
+          if (failed) throw Object.assign(new Error('Your confirmed answer remains saved.'), { code });
+          return { ...session, currentPromptId: 'recovered-prompt' };
+        },
+      }),
+      makeKey: () => 'original-answer-key',
+    });
+    await store.load('owner'); ready(store); store.draft('Isolate the equipment and verify zero energy.');
+    await store.action('answer');
+    const state = store.snapshot();
+    assert.equal(state.uncertain, true, code); assert.equal(state.busy, false, code);
+    const html = connectedAssessment(context(state));
+    assert.match(html, /Your confirmed answer remains saved/);
+    const reloadButtons = [...html.matchAll(/<button\b[^>]*data-assessment-action="reload"[^>]*>/g)];
+    assert.ok(reloadButtons.length > 0); assert.ok(reloadButtons.every(([tag]) => !tag.includes('disabled')));
+    assert.match(html, /Resume saved turn/); assert.match(html, /Isolate the equipment/);
+    await store.action('answer'); assert.equal(calls.length, 1);
+    failed = false; await store.action('resume');
+    assert.deepEqual(calls[1], calls[0]); assert.equal(store.snapshot().uncertain, false);
+    assert.equal(store.snapshot().session.currentPromptId, 'recovered-prompt');
+  }
+});
+
+test('restored interrupted sessions render recovery safely across recording and busy states', async () => {
+  const store = createAssessmentStore({ client: client({
+    bookingPreflight: async () => ({ ...preflight, session: { id: session.id } }),
+    assessmentSession: async () => ({ ...session, status: 'INTERRUPTED', hasPendingResponse: true }),
+  }) });
+  await store.load('owner'); ready(store);
+  for (const [recording, busy, disabled] of [['idle', false, false], ['recording', false, true], ['transcribing', false, true], ['idle', true, true]]) {
+    const state = store.snapshot(); Object.assign(state, { recording, busy });
+    const html = connectedAssessment(context(state));
+    assert.match(html, /Your previous request needs reconciliation/);
+    const reloadButtons = [...html.matchAll(/<button\b[^>]*data-assessment-action="reload"[^>]*>/g)];
+    assert.ok(reloadButtons.length > 0);
+    for (const [tag] of reloadButtons) assert.equal(tag.includes('disabled'), disabled, `${recording}, busy=${busy}`);
+  }
+});
+
+test('assessment countdown formats the saved deadline and never goes negative', async () => {
+  const { assessmentTimeRemaining: remaining } = await import('../../context/assessment-timer.js');
+  const now = Date.parse('2026-11-25T12:00:00Z'), end = ms => new Date(now + ms).toISOString();
+  assert.equal(remaining(end(600000), now).text, '10:00');
+  assert.equal(remaining(end(3661000), now).text, '01:01:01');
+  assert.equal(remaining(end(1), now).text, '00:01');
+  assert.equal(remaining(end(-1000), now).text, '00:00');
+  assert.equal(remaining(end(300000), now).warning, '5 minutes or less remaining.');
+  assert.equal(remaining(end(60000), now).warning, '1 minute or less remaining.');
+  assert.equal(remaining('invalid', now), null);
+});
+async function countdownFixture(seconds = 601) {
+  const { createAssessmentTimer } = await import('../../context/assessment-timer.js');
+  let now = Date.parse('2026-11-25T12:00:00Z'), active = true, expired = 0, warningWrites = 0, warningText = '', sequence = 0;
+  const state = { owner: 'owner', status: 'ready', session: { ...session, endsAt: new Date(now + seconds * 1000).toISOString() }, draft: 'My unfinished answer', busy: false };
+  const callbacks = new Map();
+  const clock = { textContent: '', classList: { toggle() {} } };
+  const warning = { get textContent() { return warningText; }, set textContent(value) { warningWrites++; warningText = value; } };
+  const root = { querySelector(selector) { if (selector === '[data-assessment-countdown]') return clock; if (selector === '[data-assessment-time-warning]') return warning; throw new Error('Countdown must not access the answer form'); } };
+  const timer = createAssessmentTimer({ snapshot: () => state, active: () => active, root, now: () => now,
+    schedule(fn, ms) { assert.equal(ms, 1000); callbacks.set(++sequence, fn); return sequence; },
+    unschedule(id) { callbacks.delete(id); }, onExpired() { expired++; },
+  });
+  return { timer, state, clock, warning, callbacks, tick(seconds) { now += seconds * 1000; for (const callback of [...callbacks.values()]) callback(); }, leave() { active = false; }, get expired() { return expired; }, get warningWrites() { return warningWrites; } };
+}
+test('countdown preserves typing and keeps one interval while processing or interrupted', async () => {
+  const f = await countdownFixture(); f.timer.sync(); f.timer.sync();
+  assert.equal(f.callbacks.size, 1); assert.equal(f.clock.textContent, '10:01');
+  f.tick(1); assert.equal(f.clock.textContent, '10:00'); assert.equal(f.state.draft, 'My unfinished answer');
+  f.state.busy = true; f.state.uncertain = true; f.state.session.status = 'INTERRUPTED';
+  f.tick(100); assert.equal(f.clock.textContent, '08:20'); assert.equal(f.expired, 0);
+  f.timer.stop(); assert.equal(f.callbacks.size, 0);
+});
+test('countdown catches up after background delays and announces warning thresholds only once', async () => {
+  const f = await countdownFixture(301); f.timer.sync(); assert.equal(f.warningWrites, 0);
+  f.tick(1); assert.equal(f.warning.textContent, '5 minutes or less remaining.');
+  f.tick(1); assert.equal(f.warningWrites, 1);
+  f.tick(239); assert.equal(f.clock.textContent, '01:00'); assert.equal(f.warning.textContent, '1 minute or less remaining.');
+  f.tick(70); assert.equal(f.clock.textContent, '00:00'); assert.equal(f.expired, 1); assert.equal(f.callbacks.size, 0);
+  assert.equal(f.state.draft, 'My unfinished answer'); f.timer.sync(); assert.equal(f.expired, 1); assert.equal(f.callbacks.size, 0);
+});
+test('countdown cleans up on navigation, logout and completion and resumes the same deadline', async () => {
+  const f = await countdownFixture(); f.timer.sync(); f.timer.stop(); f.tick(120); f.timer.sync(); assert.equal(f.clock.textContent, '08:01');
+  f.state.session.status = 'AWAITING_REVIEW'; f.timer.sync(); assert.equal(f.callbacks.size, 0);
+  f.state.session.status = 'ACTIVE'; f.timer.sync(); assert.equal(f.callbacks.size, 1);
+  f.leave(); f.tick(1); assert.equal(f.callbacks.size, 0); assert.equal(f.expired, 0);
+  const signedOut = await countdownFixture(); signedOut.timer.sync(); signedOut.state.session = null; signedOut.tick(1); assert.equal(signedOut.callbacks.size, 0);
+});
+test('assessment room renders an accessible timer and closes answer controls at the saved deadline', async () => {
+  const store = createAssessmentStore({ client: client({ bookingPreflight: async () => ({ ...preflight, session: { id: session.id } }), assessmentSession: async () => ({ ...session, endsAt: new Date(Date.now() + 60000).toISOString() }) }) });
+  await store.load('owner'); ready(store);
+  const ctx = { ...context(store.snapshot()), heading: (title, _subtitle, action) => `<h1>${title}</h1>${action}` };
+  assert.match(connectedAssessment(ctx), /role="timer"[^>]*aria-live="off"[^>]*data-assessment-countdown/);
+  assert.match(connectedAssessment(ctx), /data-assessment-time-warning/);
+  store.snapshot().session.endsAt = new Date(Date.now() - 1000).toISOString();
+  const expired = connectedAssessment(ctx); assert.match(expired, />00:00<\/strong>/);
+  assert.match(expired, /id="answer-form"[\s\S]*?<fieldset[^>]*disabled[^>]*><textarea/); assert.match(expired, /New answers are closed/);
+  store.snapshot().session.status = 'COMPLETED'; assert.doesNotMatch(connectedAssessment(ctx), /data-assessment-countdown/);
 });

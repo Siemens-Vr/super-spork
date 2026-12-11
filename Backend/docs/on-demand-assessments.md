@@ -1,6 +1,6 @@
 # On-demand assessments
 
-Existing blueprints remain scheduled-only after migration. In the administrator's **Assessment availability → Assessment delivery → Manage delivery**, explicitly enable immediate access and choose 1–100 concurrent places for an approved assessment. Assessments requiring supervision or equipment cannot enable on-demand access. Scheduled availability continues to work for all assessments.
+Immediate assessments are enabled by default for new blueprints, and the career setup wizard defaults to on-demand delivery. The default-change migration also enables existing blueprints that only inherited the former scheduled-only default. Explicit administrator delivery opt-outs, published scheduled setups, and supervision/equipment requirements are preserved. In **Assessment availability → Assessment delivery → Manage delivery**, administrators can explicitly disable immediate access for a particular assessment or choose 1–100 concurrent places. Inactive careers, inactive blueprints, unapproved content, onboarding requirements, and full capacity still block admission. Assessments requiring supervision or equipment cannot enable on-demand access. Scheduled availability continues to work for all assessments.
 
 Deploy migration `20261117120000_on_demand_assessments`, regenerate Prisma, and restart API and workers before enabling this feature. No assessment is automatically enabled and no existing booking is converted.
 

@@ -6,8 +6,9 @@ info:
     scheduling, assessor-recorded competency results and upskilling plans. Assessment inputs and
     approved rubrics are frozen per attempt; completion unlocks another career target. A
     configurable AI interviewer supports approved scenarios, confirmed text/voice answers,
-    persistent checkpoints and assessor-reviewed results. Course delivery is not connected. Fetch
-    /auth/csrf first; send its token with every state-changing request. Swagger UI fetches it
+    persistent checkpoints and assessor-reviewed results. Trainer-led paid courses are available
+    before assessment, with administrator payment verification and trainer attendance/progress.
+    Fetch /auth/csrf first; send its token with every state-changing request. Swagger UI fetches it
     automatically for Try it out. Cookies are managed by the browser. See docs/authentication.md for
     the admin MFA flow.
 servers:
@@ -22,6 +23,8 @@ tags:
   - name: Administration
   - name: Trainers
   - name: Trainer administration
+  - name: Hiring administration
+  - name: Training
 paths:
   /auth/csrf:
     get:
@@ -12935,6 +12938,106 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /assessment-sessions/speech/test:
+    post:
+      operationId: post__assessment_sessions_speech_test
+      tags:
+        - Assessment sessions
+      summary: Play a fixed speaker check for an owned assessment booking
+      description:
+        Requires an owned booking, verified applicant, scheduling permission and CSRF. Rate
+        limited. The server speaks fixed sample text; no arbitrary input text is accepted.
+        Compatible TTS returns transient WAV audio without starting an assessment.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+          description: Fetch GET /auth/csrf using the same cookie jar. Refresh after login, MFA or
+            reauthentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpeakerTestInput'
+      responses:
+        '200':
+          description: Success
+          content:
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /assessment-sessions/{id}/progress:
     get:
       operationId: get__assessment_sessions_id_progress
@@ -16836,6 +16939,1214 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /admin/hiring/interviews:
+    get:
+      operationId: get__admin_hiring_interviews
+      tags:
+        - Hiring administration
+      summary: List mock interviews and retry candidates
+      description:
+        Requires ADMIN role, the operation-specific permission, verified email, and a recent
+        successful MFA verification. All consequential changes are audited. Requires
+        assessments.review. Only completed assessments with reviewed results and every required
+        training milestone signed off are eligible. Read the queue again after a conflict; requests
+        are never implicitly applied to a different interview round. Pages contain up to 25
+        assessments. READY has no interview, SCHEDULED has a pending round, RETRY has failed
+        outcomes with no pending round or pass, and RECORDED has outcomes with no pending round.
+        History includes every round, newest first.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: stage
+          required: false
+          schema:
+            type: string
+            enum:
+              - READY
+              - SCHEDULED
+              - RETRY
+              - RECORDED
+            default: READY
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      rows:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            target:
+                              type: object
+                              properties:
+                                applicant:
+                                  type: object
+                                  properties:
+                                    legalName:
+                                      type: string
+                                jobRole:
+                                  type: object
+                                  properties:
+                                    title:
+                                      type: string
+                            mockInterview:
+                              anyOf:
+                                - $ref: '#/components/schemas/MockInterview'
+                                - type: 'null'
+                            mockInterviewHistory:
+                              type: array
+                              items:
+                                $ref: '#/components/schemas/MockInterview'
+                      page:
+                        type: integer
+                      hasMore:
+                        type: boolean
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/hiring/interviews/{attemptId}:
+    put:
+      operationId: put__admin_hiring_interviews_attemptId_
+      tags:
+        - Hiring administration
+      summary: Schedule or reschedule a pending mock interview
+      description:
+        Requires ADMIN role, the operation-specific permission, verified email, and a recent
+        successful MFA verification. All consequential changes are audited. Requires
+        assessments.review. Only completed assessments with reviewed results and every required
+        training milestone signed off are eligible. Read the queue again after a conflict; requests
+        are never implicitly applied to a different interview round. Send interviewId:null for the
+        initial interview, or the current pending interview ID to reschedule. Choose a future
+        scheduledAt with an explicit timezone offset. Recorded outcomes cannot be changed; use the
+        retry endpoint after failure.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+          description: Fetch GET /auth/csrf using the same cookie jar. Refresh after login, MFA or
+            reauthentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MockInterviewScheduleInput'
+      responses:
+        '204':
+          description: No content
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/hiring/interviews/{attemptId}/retry:
+    post:
+      operationId: post__admin_hiring_interviews_attemptId_retry
+      tags:
+        - Hiring administration
+      summary: Schedule a new round after a failed mock interview
+      description:
+        Requires ADMIN role, the operation-specific permission, verified email, and a recent
+        successful MFA verification. All consequential changes are audited. Requires
+        assessments.review. Only completed assessments with reviewed results and every required
+        training milestone signed off are eligible. Read the queue again after a conflict; requests
+        are never implicitly applied to a different interview round. previousInterviewId must
+        identify the latest failed round. Creates a new numbered interview, preserving previous IDs,
+        dates and outcomes. Concurrent or stale requests return 409; a pending round or a pass
+        blocks retries. Repeated failures can be retried by an authorized administrator without
+        repeating the initial assessment. Audit and encrypted email notification are committed with
+        scheduling.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+          description: Fetch GET /auth/csrf using the same cookie jar. Refresh after login, MFA or
+            reauthentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MockInterviewRetryInput'
+      responses:
+        '204':
+          description: No content
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/hiring/interviews/{attemptId}/outcome:
+    post:
+      operationId: post__admin_hiring_interviews_attemptId_outcome
+      tags:
+        - Hiring administration
+      summary: Record the outcome of a specific mock interview round
+      description:
+        Requires ADMIN role, the operation-specific permission, verified email, and a recent
+        successful MFA verification. All consequential changes are audited. Requires
+        assessments.review. Only completed assessments with reviewed results and every required
+        training milestone signed off are eligible. Read the queue again after a conflict; requests
+        are never implicitly applied to a different interview round. interviewId must identify the
+        pending round and its scheduled time must have arrived. PASSED qualifies the candidate for
+        employer discovery; FAILED allows an explicit administrator-scheduled retry. Outcomes and
+        their recordedAt timestamps are immutable. Stale, early or duplicate outcome requests return
+        409.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+          description: Fetch GET /auth/csrf using the same cookie jar. Refresh after login, MFA or
+            reauthentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MockInterviewOutcomeInput'
+      responses:
+        '204':
+          description: No content
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /training/courses:
+    get:
+      operationId: get__training_courses
+      tags:
+        - Training
+      summary: Browse reusable course outlines, including courses without dates
+      description:
+        'Requires a verified active APPLICANT. No assessment or graduation required. Returns up
+        to 24 active courses linked to active careers, with learning outcomes, public module
+        outlines, practical projects, equipment and fees. Counts only future sessions from enabled
+        skills of approved active trainers. Meeting locations and payment references are omitted.
+        Null fees are not free courses: confirm the price with the training team.'
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 24
+            default: 24
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/TrainingCourse'
+                      total:
+                        type: integer
+                      page:
+                        type: integer
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /training:
+    get:
+      operationId: get__training
+      tags:
+        - Training
+      summary: Browse upcoming trainer-led courses
+      description: Requires a verified active APPLICANT. No assessment, graduation, career target or
+        qualification prerequisite. Direct training never changes assessment results or recruitment
+        eligibility. Returns 24 sessions per page, ordered by date. Only enabled skills of approved
+        active trainers are listed. Private meeting locations are omitted.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                            title:
+                              type: string
+                            startsAt:
+                              type: string
+                              format: date-time
+                            endsAt:
+                              type: string
+                              format: date-time
+                            capacity:
+                              type: integer
+                            skill:
+                              type: object
+                              properties:
+                                competency:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                trainer:
+                                  type: object
+                                  properties:
+                                    user:
+                                      type: object
+                                      properties:
+                                        legalName:
+                                          type: string
+                            _count:
+                              type: object
+                              properties:
+                                enrollments:
+                                  type: integer
+                      total:
+                        type: integer
+                      page:
+                        type: integer
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /training/mine:
+    get:
+      operationId: get__training_mine
+      tags:
+        - Training
+      summary: Read your direct learning and pending payments
+      description: Requires a verified active APPLICANT. No assessment, graduation, career target or
+        qualification prerequisite. Direct training never changes assessment results or recruitment
+        eligibility. Only the current applicant’s requests are returned. Session locations are
+        returned only after administrator payment verification. Cancelled sessions and trainer
+        progress remain visible.
+      security:
+        - sessionCookie: []
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /training/sessions/{id}/request:
+    post:
+      operationId: post__training_sessions_id_request
+      tags:
+        - Training
+      summary: Submit or update a training payment reference
+      description: Requires a verified active APPLICANT. No assessment, graduation, career target or
+        qualification prerequisite. Direct training never changes assessment results or recruitment
+        eligibility. Uses the signed-in applicant identity. This is an unverified request and does
+        not reserve capacity or grant access. Repeated requests update the existing reference;
+        approved requests are immutable. Contact the training team for fees and payment
+        instructions.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+          description: Fetch GET /auth/csrf using the same cookie jar. Refresh after login, MFA or
+            reauthentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectPaymentInput'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/training/requests:
+    get:
+      operationId: get__admin_training_requests
+      tags:
+        - Training
+      summary: List pending direct learning payments
+      description:
+        Requires ADMIN role, the operation-specific permission, verified email, and a recent
+        successful MFA verification. All consequential changes are audited. Requires
+        trainers.manage. Returns up to 50 pending requests for upcoming active sessions, oldest
+        first.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                      total:
+                        type: integer
+                      page:
+                        type: integer
+                  meta:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                required:
+                  - data
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/training/requests/{id}/approve:
+    post:
+      operationId: post__admin_training_requests_id_approve
+      tags:
+        - Training
+      summary: Verify payment and enrol a direct learner
+      description:
+        Requires ADMIN role, the operation-specific permission, verified email, and a recent
+        successful MFA verification. All consequential changes are audited. Requires
+        trainers.manage. The administrator must check payment independently. Atomically verifies
+        availability and capacity, creates a direct assignment and confirmed enrollment, audits the
+        action and queues confirmation email. Concurrent approvals cannot oversell capacity; repeat
+        approval is idempotent. Direct assignments have no assessment learning item.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema:
+            type: string
+          description: Fetch GET /auth/csrf using the same cookie jar. Refresh after login, MFA or
+            reauthentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectPaymentInput'
+      responses:
+        '204':
+          description: No content
+        '400':
+          description: Invalid request or code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required or failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission, CSRF, verification, or MFA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Workflow, capacity, eligibility, or uniqueness conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file signature or MIME type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: External dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     sessionCookie:
@@ -16948,6 +18259,10 @@ components:
               type: string
             discipline:
               type: string
+            currentlyStudying:
+              type:
+                - boolean
+                - 'null'
             consentVersion:
               type: string
             consentAt:
@@ -18213,6 +19528,10 @@ components:
         country:
           type: string
           pattern: ^[A-Z]{2}$
+        currentlyStudying:
+          type:
+            - boolean
+            - 'null'
         discipline:
           type: string
           minLength: 2
@@ -18846,6 +20165,40 @@ components:
               type: string
             overallRule:
               type: string
+    MockInterview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        round:
+          type: integer
+          minimum: 1
+        scheduledAt:
+          type: string
+          format: date-time
+        instructions:
+          type: string
+        outcome:
+          type:
+            - string
+            - 'null'
+          enum:
+            - PASSED
+            - FAILED
+            - null
+        recordedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Legacy recorded interviews may have no recorded timestamp.
+      required:
+        - id
+        - round
+        - scheduledAt
+        - instructions
+        - outcome
     AssessmentAttempt:
       type: object
       properties:
@@ -18872,6 +20225,16 @@ components:
           anyOf:
             - $ref: '#/components/schemas/LearningPlan'
             - type: 'null'
+        mockInterview:
+          anyOf:
+            - $ref: '#/components/schemas/MockInterview'
+            - type: 'null'
+          description: Latest mock interview round.
+        mockInterviewHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/MockInterview'
+          description: All rounds for this assessment, newest round first. Recorded outcomes are immutable.
         startedAt:
           type:
             - string
@@ -19186,6 +20549,16 @@ components:
           pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
       required:
         - messageId
+      additionalProperties: false
+    SpeakerTestInput:
+      type: object
+      properties:
+        bookingId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      required:
+        - bookingId
       additionalProperties: false
     SessionEventInput:
       type: object
@@ -20743,4 +22116,141 @@ components:
         - issuer
         - issuedAt
         - file
+      additionalProperties: false
+    MockInterviewScheduleInput:
+      type: object
+      properties:
+        scheduledAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        instructions:
+          type: string
+          minLength: 3
+          maxLength: 1000
+        interviewId:
+          anyOf:
+            - type: string
+              format: uuid
+              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            - type: 'null'
+      required:
+        - scheduledAt
+        - instructions
+        - interviewId
+      additionalProperties: false
+    MockInterviewRetryInput:
+      type: object
+      properties:
+        scheduledAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        instructions:
+          type: string
+          minLength: 3
+          maxLength: 1000
+        previousInterviewId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+      required:
+        - scheduledAt
+        - instructions
+        - previousInterviewId
+      additionalProperties: false
+    MockInterviewOutcomeInput:
+      type: object
+      properties:
+        interviewId:
+          type: string
+          format: uuid
+          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        outcome:
+          type: string
+          enum:
+            - PASSED
+            - FAILED
+      required:
+        - interviewId
+        - outcome
+      additionalProperties: false
+    TrainingCourse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        level:
+          type: string
+        deliveryMode:
+          type: string
+        durationHours:
+          type: integer
+        outcomes:
+          type: array
+          items:
+            type: string
+        prerequisites:
+          type: array
+          items:
+            type: string
+        equipment:
+          type: array
+          items:
+            type: string
+        modules:
+          type: array
+          items:
+            type: object
+            properties:
+              title:
+                type: string
+              topics:
+                type: array
+                items:
+                  type: string
+              activity:
+                type: string
+        practicalProject:
+          type: string
+        completionCriteria:
+          type: string
+        feeAmountMinor:
+          type:
+            - integer
+            - 'null'
+          description: Minor currency units; null means confirm the fee before enrolment.
+        currency:
+          type: string
+        competency:
+          type: object
+          properties:
+            name:
+              type: string
+        jobRole:
+          type: object
+          properties:
+            title:
+              type: string
+        _count:
+          type: object
+          properties:
+            sessions:
+              type: integer
+    DirectPaymentInput:
+      type: object
+      properties:
+        reference:
+          type: string
+          minLength: 2
+          maxLength: 150
+      required:
+        - reference
       additionalProperties: false

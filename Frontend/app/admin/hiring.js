@@ -4,7 +4,7 @@ const date = value => new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Nairobi',
 }).format(new Date(value));
 const local = value => value ? new Date(Date.parse(value) + 10800000).toISOString().slice(0, 16) : '';
-const stages = { READY: 'Ready to schedule', SCHEDULED: 'Scheduled', RECORDED: 'Outcomes recorded' };
+const stages = { READY: 'Ready to schedule', SCHEDULED: 'Scheduled', RETRY: 'Ready for retry', RECORDED: 'Outcomes recorded' };
 
 export function createHiringWorkspace({ client, onChange, onAuthError }) {
   let owner, permissions = [], generation = 0, section, page, stage, data, error, notice, busy = false;
@@ -65,24 +65,29 @@ export function createHiringWorkspace({ client, onChange, onAuthError }) {
 
   function interviewRow(attempt) {
     const { mockInterview, target, id } = attempt;
+    const failed = mockInterview?.outcome === 'FAILED';
+    const history = attempt.mockInterviewHistory || [];
     return `<article class="card card-body training-section">
       <h3>${e(target.applicant.legalName)}</h3><p>${e(target.jobRole.title)}</p>
-      ${mockInterview ? `<p>Scheduled for ${date(mockInterview.scheduledAt)} EAT</p>` : ''}
-      ${mockInterview?.outcome ? `<p>${mockInterview.outcome === 'PASSED' ? 'Passed' : 'Failed'}</p>` : `
-        <form data-hiring-form="schedule" data-id="${e(id)}">
+      ${mockInterview ? `<p>Attempt ${e(mockInterview.round || 1)} · Scheduled for ${date(mockInterview.scheduledAt)} EAT</p>` : ''}
+      ${mockInterview?.outcome ? `<p>${mockInterview.outcome === 'PASSED' ? 'Passed' : 'Failed · eligible for an administrator-scheduled retry'}</p>` : ''}
+      ${mockInterview?.outcome === 'PASSED' ? '' : `
+        <form data-hiring-form="${failed ? 'retry' : 'schedule'}" data-id="${e(id)}">
           <fieldset ${busy ? 'disabled' : ''}>
-            <label>Interview time (EAT) <input type="datetime-local" name="scheduledAt" required value="${e(local(mockInterview?.scheduledAt))}"></label>
+            <input type="hidden" name="${failed ? 'previousInterviewId' : 'interviewId'}" value="${e(mockInterview?.id || '')}">
+            <label>${failed ? 'Retry time' : 'Interview time'} (EAT) <input type="datetime-local" name="scheduledAt" required value="${e(failed ? '' : local(mockInterview?.scheduledAt))}"></label>
             <label>Joining instructions <textarea name="instructions" required minlength="3" maxlength="1000">${e(mockInterview?.instructions || '')}</textarea></label>
-            <button class="btn primary">${mockInterview ? 'Reschedule interview' : 'Schedule interview'}</button>
+            <button class="btn primary">${failed ? 'Schedule retry' : mockInterview ? 'Reschedule interview' : 'Schedule interview'}</button>
           </fieldset>
         </form>
-        ${mockInterview && Date.parse(mockInterview.scheduledAt) <= Date.now() ? `
+        ${mockInterview && !mockInterview.outcome && Date.parse(mockInterview.scheduledAt) <= Date.now() ? `
           <form data-hiring-form="outcome" data-id="${e(id)}">
-            <fieldset ${busy ? 'disabled' : ''}><label>Outcome
+            <fieldset ${busy ? 'disabled' : ''}><input type="hidden" name="interviewId" value="${e(mockInterview.id)}"><label>Outcome
               <select name="outcome" required><option value="">Select outcome</option><option value="PASSED">Passed</option><option value="FAILED">Failed</option></select>
             </label><button class="btn subtle">Record outcome</button></fieldset>
           </form>` : ''}
       `}
+      ${history.length > 1 ? `<details><summary>Interview history (${history.length} attempts)</summary><ol>${history.map(row => `<li>Attempt ${e(row.round)} · ${date(row.scheduledAt)} EAT · ${row.outcome === 'PASSED' ? 'Passed' : row.outcome === 'FAILED' ? 'Failed' : 'Scheduled'}<p>${e(row.instructions)}</p></li>`).join('')}</ol></details>` : ''}
     </article>`;
   }
 
@@ -145,8 +150,13 @@ export function createHiringWorkspace({ client, onChange, onAuthError }) {
     switch (form.dataset.hiringForm) {
       case 'grant': void run('/employers', 'POST', values); break;
       case 'schedule':
+      case 'retry':
+        if (!values.scheduledAt || !Number.isFinite(Date.parse(values.scheduledAt + '+03:00'))) {
+          error = 'Choose a valid interview time.'; onChange(); break;
+        }
         values.scheduledAt = new Date(values.scheduledAt + '+03:00').toISOString();
-        void run(`/interviews/${id}`, 'PUT', values);
+        if (form.dataset.hiringForm === 'retry') void run(`/interviews/${id}/retry`, 'POST', values);
+        else { values.interviewId ||= null; void run(`/interviews/${id}`, 'PUT', values); }
         break;
       case 'outcome':
         if (confirm('Record this mock interview outcome? A passing outcome qualifies the candidate for the employer shortlist.')) {

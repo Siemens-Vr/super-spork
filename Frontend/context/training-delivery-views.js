@@ -37,7 +37,7 @@ export function workingHoursForm(hours, busy) {
 
 export function traineeCard(assignment, busy, when) {
   const { learningItem, enrollments = [] } = assignment;
-  const { applicant } = learningItem.plan.attempt.target;
+  const applicant = assignment.applicant || learningItem.plan.attempt.target.applicant;
   const progress = assignment.progress || 'IN_PROGRESS';
   const profile = [applicant.profile?.discipline, applicant.profile?.educationLevel, applicant.profile?.professionalStatus].filter(Boolean);
   const active = enrollments.filter(({ session }) => !session.cancelledAt);
@@ -45,7 +45,7 @@ export function traineeCard(assignment, busy, when) {
   return `<article class="training-trainee"><strong>${e(applicant.legalName)}</strong>
     <span class="badge">${e(progressLabels[progress])}</span>
     ${profile.length ? `<p>${e(profile.join(' · '))}</p>` : ''}
-    <p>${e(learningItem.objective)}</p>
+    <p>${e(learningItem?.objective || 'Direct enrolment · no assessment required')}</p>
     ${enrollments.length ? `<ul>${enrollments.map(({ session, attendance }) =>
       `<li>${e(session.title)} · ${session.cancelledAt ? 'Cancelled' : e(attendanceLabels[attendance] || 'Attendance pending')}</li>`).join('')}</ul>` : ''}
     ${assignment.signedOffAt ? `<p>Signed off ${when(assignment.signedOffAt)} EAT</p><p>${e(assignment.performanceNotes)}</p>` : active.length ?
@@ -64,7 +64,7 @@ export function sessionRoster(session, assignments, busy) {
   });
   return `<details><summary>Verified roster (${roster.length})</summary>
     ${roster.map(({ assignment, enrollment }) => `<div class="training-trainee">
-      <strong>${e(assignment.learningItem.plan.attempt.target.applicant.legalName)}</strong>
+      <strong>${e((assignment.applicant || assignment.learningItem.plan.attempt.target.applicant).legalName)}</strong>
       ${!session.cancelledAt && Date.parse(session.startsAt) <= Date.now() ? `<form data-training-form="attendance" data-item="${e(assignment.id)}" data-session="${e(session.id)}">
         <fieldset ${busy ? 'disabled' : ''}>
           <label>Attendance <select name="attendance" required><option value="">Choose status</option>${Object.entries(attendanceLabels).map(([key, label]) => option(key, label, enrollment.attendance)).join('')}</select></label>

@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { PrismaCheckpointSaver } from './checkpointer.js';
-import { interviewRunnable, type InterviewOutput } from './provider.js';
+import {
+  interviewRunnable,
+  interviewOutputSchema,
+  isAssistance,
+  type InterviewOutput,
+} from './provider.js';
+import { requireCondition } from '../../errors/app-error.js';
 import type { FrozenScenario } from '../../validators/assessment-interaction.schema.js';
 export interface InterviewMessage {
   id: string;
@@ -20,6 +26,8 @@ export interface Workflow {
     weight: number;
   }[];
   context: unknown;
+  endsAt?: string;
+  technicalPrompt?: string;
   cursor: number;
   followups: number;
   clarificationUsed?: boolean;
@@ -41,6 +49,7 @@ export const assessmentGraph = new StateGraph(state)
   .addNode('present_scenario', ({ workflow: w }) => ({
     workflow: {
       ...w,
+      technicalPrompt: w.scenarios[0]!.prompt,
       messages: [
         message(
           'AI',
@@ -79,6 +88,10 @@ export const assessmentGraph = new StateGraph(state)
       scenario,
       followups: w.followups,
       clarificationUsed: w.clarificationUsed ?? false,
+      technicalPrompt:
+        w.technicalPrompt ??
+        w.messages.findLast((m) => m.role === 'AI' && m.scenarioIndex === w.cursor)?.text ??
+        scenario.prompt,
       forceComplete: !!w.response?.skip,
       requirements: w.requirements.filter((r) => scenario.competencyIds.includes(r.competencyId)),
       context: w.context,
@@ -89,12 +102,65 @@ export const assessmentGraph = new StateGraph(state)
         { role: 'APPLICANT', text: w.response!.text },
       ],
     });
-    return { workflow: { ...w, output } };
+    const classified = interviewOutputSchema.safeParse(output);
+    requireCondition(
+      classified.success,
+      503,
+      'AI_PROVIDER_RESPONSE_INVALID',
+      'The AI interviewer returned an invalid or missing response classification; your answer remains saved',
+    );
+    return { workflow: { ...w, output: classified.data } };
   })
   .addNode('followup_or_next_scenario', ({ workflow: w }) => {
-    const output = w.output!;
-    const kind = w.response?.skip ? 'DECLINED' : (output.responseKind ?? 'RELEVANT');
-    const unclear = kind === 'UNRELATED' || kind === 'PROCESS_QUESTION';
+    const classified = interviewOutputSchema.safeParse(w.output);
+    requireCondition(
+      classified.success,
+      503,
+      'AI_PROVIDER_RESPONSE_INVALID',
+      'The AI interviewer returned an invalid or missing response classification; your answer remains saved',
+    );
+    const output = classified.data;
+    const kind = w.response?.skip ? 'DECLINED' : output.responseKind;
+    const technicalPrompt =
+      w.technicalPrompt ??
+      w.messages.findLast((m) => m.role === 'AI' && m.scenarioIndex === w.cursor)?.text ??
+      w.scenarios[w.cursor]!.prompt;
+    if (isAssistance(kind)) {
+      requireCondition(
+        output.action === 'FOLLOW_UP' && output.evaluations.length === 0,
+        503,
+        'AI_PROVIDER_RESPONSE_INVALID',
+        'Assistance cannot complete or score a scenario',
+      );
+      let assistance: string;
+      if (kind === 'REPEAT_REQUEST') assistance = technicalPrompt;
+      else if (kind === 'TIME_REQUEST') {
+        const seconds = w.endsAt
+          ? Math.max(0, Math.ceil((Date.parse(w.endsAt) - Date.now()) / 1000))
+          : null;
+        assistance =
+          seconds !== null && Number.isFinite(seconds)
+            ? `You have ${Math.floor(seconds / 60)} minutes and ${seconds % 60} seconds remaining as of this reply. Your assessment deadline stays fixed; continue with the same question when ready.`
+            : 'Your session overview shows the assessment end time. The deadline stays fixed; continue with the same question when ready.';
+      } else if (kind === 'CLARIFICATION_REQUEST') assistance = output.message;
+      else
+        assistance =
+          'You can read or replay the question, type or dictate your answer, then review and confirm it before submitting. A technical follow-up asks for missing evidence; assistance requests do not use that budget, and you can choose “I don’t know / Skip this scenario” to continue.';
+      return {
+        workflow: {
+          ...w,
+          technicalPrompt,
+          messages: [
+            ...w.messages,
+            message('APPLICANT', w.response!.text, w.cursor),
+            message('AI', assistance, w.cursor),
+          ],
+          processed: [...w.processed, w.response!.id],
+          output: null,
+        },
+      };
+    }
+    const unclear = kind === 'UNRELATED';
     const canClarify = unclear && !w.clarificationUsed;
     const relevantSeen =
       (w.relevantSeen ??
@@ -109,9 +175,7 @@ export const assessmentGraph = new StateGraph(state)
             message('APPLICANT', w.response!.text, w.cursor),
             message(
               'AI',
-              kind === 'PROCESS_QUESTION'
-                ? 'I asked again because your previous response did not provide enough information about this scenario. Please describe your approach, or choose “I don’t know / Skip this scenario” to continue.'
-                : 'Your response does not appear to address this scenario. Please describe your approach, or choose “I don’t know / Skip this scenario” to continue.',
+              'Your response does not appear to address this scenario. Please describe your approach, or choose “I don’t know / Skip this scenario” to continue.',
               w.cursor,
             ),
           ],
@@ -147,6 +211,7 @@ export const assessmentGraph = new StateGraph(state)
           messages,
           processed,
           followups: w.followups + 1,
+          technicalPrompt: output.message,
           relevantSeen,
           output: null,
         },
@@ -168,6 +233,7 @@ export const assessmentGraph = new StateGraph(state)
         messages,
         processed,
         cursor,
+        technicalPrompt: finished ? undefined : w.scenarios[cursor]!.prompt,
         finished,
         followups: 0,
         clarificationUsed: false,

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { learningSection, learningSectionUrl } from '../../context/learning-sections.js';
 import assert from 'node:assert/strict';
 import { createLearningStore } from '../../context/learning.js';
 import { createAssessmentStore } from '../../context/assessment.js';
@@ -17,6 +18,22 @@ const client = overrides => ({
 });
 const context = state => ({ learningState: state, escape: escapeHtml, heading: title => `<h1>${title}</h1>`, card: (title, body) => `<section><h2>${title}</h2>${body}</section>` });
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
+
+test('learning shows a scheduled retake and retains failed interview history for the same assessment', async () => {
+  const failed = { id: 'round-one', round: 1, scheduledAt: '2026-11-01T06:00:00Z', instructions: 'Lab A', outcome: 'FAILED' };
+  const retry = { id: 'round-two', round: 2, scheduledAt: '2031-01-01T06:00:00Z', instructions: 'Lab <B>', outcome: null };
+  let record = { ...attempt, mockInterview: failed, mockInterviewHistory: [failed] };
+  const store = createLearningStore({ client: client({ assessmentAttempt: async () => record }) });
+  await store.load('owner');
+  assert.ok(connectedLearning(context(store.snapshot())).includes('administrator can schedule a retry'));
+  record = { ...attempt, mockInterview: retry, mockInterviewHistory: [retry, failed] };
+  await store.load('owner', '', true);
+  const html = connectedLearning(context(store.snapshot()));
+  assert.ok(html.includes('Attempt 2')); assert.ok(html.includes('Lab &lt;B&gt;'));
+  assert.ok(html.includes('Mock interview history')); assert.ok(html.includes('Failed'));
+  assert.ok(!html.includes('administrator can schedule a retry'));
+  store.reset(); assert.deepEqual(store.snapshot().mockInterviewHistory, []);
+});
 
 test('upcoming assessment and completed learning plan load independently, including saved progress', async () => {
   const calls = [];
@@ -188,4 +205,16 @@ test('attempt reads and plan progress use the existing owned backend endpoints w
   assert.equal(save.url, '/api/v1/assessments/learning-plans/old-plan/items/activity');
   assert.equal(save.headers['X-CSRF-Token'], 'csrf'); assert.equal(save.credentials, 'include');
   assert.deepEqual(JSON.parse(save.body), { status: 'COMPLETED' });
+});
+
+test('learning sections default to courses and preserve assessment booking links', () => {
+  assert.equal(learningSection(new URLSearchParams()), 'courses');
+  const booking = new URLSearchParams({ booking: 'saved/assessment' });
+  assert.equal(learningSection(booking), 'assessment');
+  const courses = new URL(learningSectionUrl('courses', booking), 'https://example.test');
+  assert.equal(learningSection(courses.searchParams), 'courses');
+  assert.equal(courses.searchParams.get('booking'), 'saved/assessment');
+  const assessment = new URL(learningSectionUrl('assessment', courses.searchParams), 'https://example.test');
+  assert.equal(learningSection(assessment.searchParams), 'assessment');
+  assert.equal(assessment.searchParams.get('booking'), 'saved/assessment');
 });

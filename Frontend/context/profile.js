@@ -33,7 +33,9 @@ export function createProfileStore({ client, onChange = () => {}, onSaved = () =
       const requestVersion = ++version;
       // Whitelist editable fields. Identity, email and verification are server-owned.
       const body = Object.fromEntries(['legalName', 'phone', 'country', 'discipline'].map(key => [key, String(input[key] ?? '').trim()]));
-      state = { ...state, saving: true, draft: body, error: '', fieldErrors: {}, notice: '', onboardingError: '' };
+      if (Object.hasOwn(input, 'currentlyStudying')) body.currentlyStudying = input.currentlyStudying === true || input.currentlyStudying === 'true' ? true : input.currentlyStudying === false || input.currentlyStudying === 'false' ? false : null;
+      const draft = { ...body, ...(Object.hasOwn(body, 'currentlyStudying') ? { currentlyStudying: body.currentlyStudying === null ? '' : String(body.currentlyStudying) } : {}) };
+      state = { ...state, saving: true, draft, error: '', fieldErrors: {}, notice: '', onboardingError: '' };
       onChange();
       try {
         const data = await client.updateApplicantProfile(body);
@@ -55,7 +57,7 @@ export function createProfileStore({ client, onChange = () => {}, onSaved = () =
         if (!current(requestVersion, ownerId)) return false;
         const fieldErrors = {};
         for (const detail of error.details || []) {
-          if (['legalName', 'phone', 'country', 'discipline'].includes(detail.path)) fieldErrors[detail.path] = detail.message;
+          if (['legalName', 'phone', 'country', 'discipline', 'currentlyStudying'].includes(detail.path)) fieldErrors[detail.path] = detail.message;
         }
         state = { ...state, error: errorText(error), fieldErrors };
         if (error.status === 401) onUnauthorized();

@@ -103,6 +103,8 @@ model User {
   trainerInvitationsSent     TrainerInvitation[] @relation("TrainerInviter")
   trainerInvitationsAccepted TrainerInvitation[] @relation("TrainerInvitee")
   trainerReviews             TrainerReview[]
+  directTraining             TrainingAssignment[]
+  trainingRequests           TrainingEnrollmentRequest[]
   profile                    ApplicantProfile?
   roles                      UserRole[]
   identities                 AuthIdentity[]
@@ -161,6 +163,7 @@ model ApplicantProfile {
   educationLevel     String?
   institution        String?
   discipline         String?
+  currentlyStudying  Boolean?
   professionalStatus String?
   graduationYear     Int?
   summary            String?
@@ -417,6 +420,7 @@ model JobRole {
   active      Boolean           @default(true)
   industries  JobRoleIndustry[]
 
+  trainingCourses   TrainingCourse[]
   frameworks        CompetencyFramework[]
   blueprints        AssessmentBlueprint[]
   assessmentTargets AssessmentTarget[]
@@ -438,6 +442,7 @@ model Competency {
   code                   String                  @unique
   name                   String
   description            String
+  trainingCourses        TrainingCourse[]
   trainerSkills          TrainerSkill[]
   frameworks             FrameworkCompetency[]
   assessmentRequirements AssessmentRequirement[]
@@ -490,7 +495,7 @@ model AssessmentBlueprint {
   active                        Boolean                  @default(false)
   requiresAuthenticatedIdentity Boolean                  @default(false)
   requiresAuthenticatedAcademic Boolean                  @default(false)
-  onDemandEnabled               Boolean                  @default(false)
+  onDemandEnabled               Boolean                  @default(true)
   onDemandCapacity              Int                      @default(1)
   requiresSupervision           Boolean                  @default(false)
   requiresEquipment             Boolean                  @default(false)
@@ -633,7 +638,7 @@ model AssessmentAttempt {
   overallScore    Float?
   interaction     AssessmentInteractionSession?
   accommodation   AssessmentAccommodation?
-  mockInterview MockInterview?
+  mockInterviews MockInterview[]
   createdAt       DateTime                      @default(now()) @db.Timestamptz(3)
 }
 
@@ -999,8 +1004,11 @@ model TrainerSkill {
 }
 model TrainingAssignment {
   id String @id @default(uuid()) @db.Uuid
-  learningItemId String @unique @db.Uuid
-  learningItem LearningPlanItem @relation(fields: [learningItemId], references: [id], onDelete: Restrict)
+  learningItemId String? @unique @db.Uuid
+  applicantId String? @db.Uuid
+  applicant User? @relation(fields: [applicantId], references: [id], onDelete: Restrict)
+  request TrainingEnrollmentRequest?
+  learningItem LearningPlanItem? @relation(fields: [learningItemId], references: [id], onDelete: Restrict)
   trainerId String @db.Uuid
   competencyId String @db.Uuid
   skill TrainerSkill @relation(fields: [trainerId, competencyId], references: [trainerId, competencyId], onDelete: Restrict)
@@ -1013,6 +1021,8 @@ model TrainingAssignment {
 }
 model TrainingSession {
   id String @id @default(uuid()) @db.Uuid
+  courseId String? @db.Uuid
+  course TrainingCourse? @relation(fields: [courseId, competencyId], references: [id, competencyId], onDelete: Restrict)
   trainerId String @db.Uuid
   competencyId String @db.Uuid
   skill TrainerSkill @relation(fields: [trainerId, competencyId], references: [trainerId, competencyId], onDelete: Restrict)
@@ -1024,7 +1034,9 @@ model TrainingSession {
   cancelledAt DateTime? @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   enrollments TrainingEnrollment[]
+  requests TrainingEnrollmentRequest[]
   @@index([trainerId, startsAt])
+  @@index([courseId, startsAt])
 }
 
 enum TrainingProgress {
@@ -1060,13 +1072,16 @@ model TrainingEnrollment {
 
 model MockInterview {
   id           String                @id @default(uuid()) @db.Uuid
-  attemptId    String                @unique @db.Uuid
+  attemptId    String                @db.Uuid
   attempt      AssessmentAttempt    @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  round        Int                   @default(1)
   scheduledAt  DateTime              @db.Timestamptz(3)
   instructions String
   outcome      MockInterviewOutcome?
+  recordedAt   DateTime?             @db.Timestamptz(3)
   access       CandidateAccess[]
 
+  @@unique([attemptId, round])
   @@index([outcome, id])
 }
 
@@ -1105,4 +1120,49 @@ model CareerSetupDraft {
   publishedBlueprint AssessmentBlueprint? @relation(fields: [publishedBlueprintId], references: [id], onDelete: Restrict)
 
   @@index([publishedAt, updatedAt])
+}
+
+// Direct learning is independent of assessment results and recruitment eligibility.
+model TrainingEnrollmentRequest {
+  id String @id @default(uuid()) @db.Uuid
+  applicantId String @db.Uuid
+  applicant User @relation(fields: [applicantId], references: [id], onDelete: Restrict)
+  sessionId String @db.Uuid
+  session TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  paymentReference String
+  assignmentId String? @unique @db.Uuid
+  assignment TrainingAssignment? @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([applicantId, sessionId])
+  @@index([assignmentId, createdAt])
+}
+
+// Reusable catalogue entry; dates, capacity and verified enrollments belong to sessions.
+model TrainingCourse {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  title String
+  summary String
+  level String @default("BEGINNER")
+  deliveryMode String @default("TRAINER_LED")
+  durationHours Int
+  outcomes String[]
+  prerequisites String[]
+  equipment String[]
+  modules Json
+  practicalProject String
+  completionCriteria String
+  feeAmountMinor Int?
+  currency String @default("KES")
+  active Boolean @default(true)
+  competencyId String @db.Uuid
+  competency Competency @relation(fields: [competencyId], references: [id], onDelete: Restrict)
+  jobRoleId String @db.Uuid
+  jobRole JobRole @relation(fields: [jobRoleId], references: [id], onDelete: Restrict)
+  sessions TrainingSession[]
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([id, competencyId])
+  @@index([competencyId, active])
+  @@index([jobRoleId])
 }

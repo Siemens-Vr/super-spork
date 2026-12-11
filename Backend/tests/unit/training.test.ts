@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
   trainerProfile: { findUnique: vi.fn() },
+  trainingCourse: { findFirst: vi.fn() },
   trainerSkill: { findFirst: vi.fn(), findMany: vi.fn() },
   trainingSession: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   trainingAssignment: { findMany: vi.fn() },
@@ -64,6 +65,16 @@ describe('trainer scheduling boundaries', () => {
     await expect(saveTrainingSession('trainer', input)).rejects.toMatchObject({
       code: 'SKILL_NOT_ASSIGNED',
     });
+    expect(mocks.trainingSession.create).not.toHaveBeenCalled();
+  });
+  it('rejects a course outside the trainer’s selected skill before scheduling', async () => {
+    mocks.trainingCourse.findFirst.mockResolvedValue(null);
+    await expect(
+      saveTrainingSession('trainer', {
+        ...input,
+        courseId: '10000000-0000-4000-8000-000000000002',
+      }),
+    ).rejects.toMatchObject({ code: 'COURSE_UNAVAILABLE' });
     expect(mocks.trainingSession.create).not.toHaveBeenCalled();
   });
   it('rejects overlapping dates across skill groups', async () => {

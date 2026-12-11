@@ -54,6 +54,7 @@ test("new and resumed drafts preserve saved sections while supplying unsaved ste
   const fresh = newSetup();
   assert.equal(fresh.version, 0);
   assert.equal(fresh.data.assessment.durationMinutes, "10");
+  assert.equal(fresh.data.availability.mode, "on-demand");
   const resumed = mergeSetup({
     id: fresh.id,
     version: 8,
@@ -70,7 +71,9 @@ test("new and resumed drafts preserve saved sections while supplying unsaved ste
   assert.equal(resumed.version, 8);
   assert.equal(resumed.step, 4);
   assert.equal(resumed.data.career.title, "PLC Programmer");
-  assert.equal(resumed.data.availability.mode, "scheduled");
+  assert.equal(resumed.data.availability.mode, "on-demand");
+  const scheduled = mergeSetup({ ...resumed, data: { ...resumed.data, availability: { ...resumed.data.availability, mode: "scheduled" } } });
+  assert.equal(scheduled.data.availability.mode, "scheduled");
 });
 test("step serialization preserves ordered repeated rows, checks, numeric text and hidden mode values", () => {
   const setup = newSetup();

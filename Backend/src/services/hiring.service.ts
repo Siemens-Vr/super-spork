@@ -4,16 +4,16 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { requireCondition } from '../errors/app-error.js';
 import { audit } from '../utils/audit.js';
 import { notify } from './email.service.js';
+import {
+  scheduling,
+  retryScheduling,
+  outcome,
+  interviewStage,
+} from '../validators/hiring.schema.js';
+export { scheduling, retryScheduling, outcome } from '../validators/hiring.schema.js';
 
 const pageSize = 25;
 export const paging = z.object({ page: z.coerce.number().int().min(1).max(100000).default(1) });
-export const scheduling = z
-  .object({
-    scheduledAt: z.iso.datetime({ offset: true }),
-    instructions: z.string().trim().min(3).max(1000),
-  })
-  .strict();
-export const outcome = z.object({ outcome: z.enum(['PASSED', 'FAILED']) }).strict();
 export const procurement = z.object({ reference: z.string().trim().min(2).max(150) }).strict();
 
 export const interviewReady = {
@@ -267,19 +267,36 @@ export async function grantEmployer(actorId: string, email: string) {
   });
 }
 
-export async function interviewQueue(page: number, stage: 'READY' | 'SCHEDULED' | 'RECORDED') {
+export const publicInterviewSelect = {
+  id: true,
+  round: true,
+  scheduledAt: true,
+  instructions: true,
+  outcome: true,
+  recordedAt: true,
+} satisfies Prisma.MockInterviewSelect;
+
+export async function interviewQueue(page: number, stage: z.infer<typeof interviewStage>) {
+  const mockInterviews: Prisma.MockInterviewListRelationFilter =
+    stage === 'READY'
+      ? { none: {} }
+      : stage === 'SCHEDULED'
+        ? { some: { outcome: null } }
+        : stage === 'RETRY'
+          ? {
+              some: { outcome: 'FAILED' },
+              none: { OR: [{ outcome: null }, { outcome: 'PASSED' }] },
+            }
+          : { some: { outcome: { not: null } }, none: { outcome: null } };
   const rows = await prisma.assessmentAttempt.findMany({
     ...pageOptions(page),
     where: {
       ...interviewReady,
-      mockInterview:
-        stage === 'READY'
-          ? { is: null }
-          : { is: { outcome: stage === 'SCHEDULED' ? null : { not: null } } },
+      mockInterviews,
     },
     select: {
       id: true,
-      mockInterview: { select: { scheduledAt: true, instructions: true, outcome: true } },
+      mockInterviews: { select: publicInterviewSelect, orderBy: { round: 'desc' } },
       target: {
         select: {
           jobRole: { select: { title: true } },
@@ -288,7 +305,14 @@ export async function interviewQueue(page: number, stage: 'READY' | 'SCHEDULED' 
       },
     },
   });
-  return resultPage(rows, page);
+  return resultPage(
+    rows.map(({ mockInterviews, ...row }) => ({
+      ...row,
+      mockInterview: mockInterviews[0] ?? null,
+      mockInterviewHistory: mockInterviews,
+    })),
+    page,
+  );
 }
 
 export async function scheduleInterview(
@@ -301,12 +325,13 @@ export async function scheduleInterview(
     const attempt = await tx.assessmentAttempt.findFirst({
       where: { id: attemptId, ...interviewReady },
       select: {
-        mockInterview: { select: { outcome: true } },
+        mockInterviews: { select: publicInterviewSelect, orderBy: { round: 'desc' }, take: 1 },
         target: { select: { applicant: { select: { email: true } } } },
       },
     });
+    const current = attempt?.mockInterviews[0];
     requireCondition(
-      attempt && !attempt.mockInterview?.outcome,
+      attempt && !current?.outcome && (current?.id ?? null) === input.interviewId,
       409,
       'INTERVIEW_NOT_READY',
       'This applicant is unavailable for scheduling',
@@ -314,12 +339,13 @@ export async function scheduleInterview(
     const scheduledAt = new Date(input.scheduledAt);
     requireCondition(scheduledAt > new Date(), 422, 'INTERVIEW_DATE', 'Choose a future time');
     const data = { scheduledAt, instructions: input.instructions };
-    await tx.mockInterview.upsert({
-      where: { attemptId },
-      create: { attemptId, ...data },
-      update: data,
+    const interview = current
+      ? await tx.mockInterview.update({ where: { id: current.id }, data })
+      : await tx.mockInterview.create({ data: { attemptId, round: 1, ...data } });
+    await audit(tx, actorId, 'hiring.mock_interview_scheduled', attemptId, {
+      interviewId: interview.id,
+      round: interview.round,
     });
-    await audit(tx, actorId, 'hiring.mock_interview_scheduled', attemptId);
     await notify(
       tx,
       attempt.target.applicant.email,
@@ -329,21 +355,67 @@ export async function scheduleInterview(
   });
 }
 
+export async function retryInterview(
+  actorId: string,
+  attemptId: string,
+  input: z.infer<typeof retryScheduling>,
+) {
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "AssessmentAttempt" WHERE id=${attemptId}::uuid FOR UPDATE`;
+    const attempt = await tx.assessmentAttempt.findFirst({
+      where: { id: attemptId, ...interviewReady },
+      select: {
+        mockInterviews: { select: publicInterviewSelect, orderBy: { round: 'desc' }, take: 1 },
+        target: { select: { applicant: { select: { email: true } } } },
+      },
+    });
+    const previous = attempt?.mockInterviews[0];
+    requireCondition(
+      attempt && previous?.id === input.previousInterviewId && previous.outcome === 'FAILED',
+      409,
+      'INTERVIEW_RETRY_UNAVAILABLE',
+      'Refresh the queue. Only the latest failed mock interview can be retried.',
+    );
+    const scheduledAt = new Date(input.scheduledAt);
+    requireCondition(scheduledAt > new Date(), 422, 'INTERVIEW_DATE', 'Choose a future time');
+    const interview = await tx.mockInterview.create({
+      data: {
+        attemptId,
+        round: previous.round + 1,
+        scheduledAt,
+        instructions: input.instructions,
+      },
+    });
+    await audit(tx, actorId, 'hiring.mock_interview_retry_scheduled', attemptId, {
+      previousInterviewId: previous.id,
+      interviewId: interview.id,
+      round: interview.round,
+    });
+    await notify(
+      tx,
+      attempt.target.applicant.email,
+      'Mock interview retry scheduled',
+      `Your mock interview retry (attempt ${interview.round}) is scheduled for ${scheduledAt.toISOString()} (UTC).\n\n${input.instructions}`,
+    );
+  });
+}
+
 export async function recordInterview(
   actorId: string,
   attemptId: string,
-  result: z.infer<typeof outcome>['outcome'],
+  input: z.infer<typeof outcome>,
 ) {
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "AssessmentAttempt" WHERE id=${attemptId}::uuid FOR UPDATE`;
     const updated = await tx.mockInterview.updateMany({
       where: {
         attemptId,
+        id: input.interviewId,
         scheduledAt: { lte: new Date() },
         outcome: null,
         attempt: interviewReady,
       },
-      data: { outcome: result },
+      data: { outcome: input.outcome, recordedAt: new Date() },
     });
     requireCondition(
       updated.count,
@@ -351,6 +423,9 @@ export async function recordInterview(
       'INTERVIEW_NOT_COMPLETE',
       'Record an outcome after the scheduled interview',
     );
-    await audit(tx, actorId, 'hiring.mock_interview_recorded', attemptId, { outcome: result });
+    await audit(tx, actorId, 'hiring.mock_interview_recorded', attemptId, {
+      interviewId: input.interviewId,
+      outcome: input.outcome,
+    });
   });
 }

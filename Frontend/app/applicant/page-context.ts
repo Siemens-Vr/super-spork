@@ -4,7 +4,7 @@ export interface ApplicantProfileData {
   email: string;
   phone: string | null;
   emailVerifiedAt: string | null;
-  profile: { country: string; discipline: string | null } | null;
+  profile: { country: string; discipline: string | null; currentlyStudying?: boolean | null } | null;
 }
 export interface ApplicantOnboarding {
   emailVerified: boolean;
@@ -108,6 +108,7 @@ export interface PageContext {
   bookingState: BookingState;
   assessmentState: unknown;
   learningState: unknown;
+  directLearningState?: unknown;
   routeParams: URLSearchParams;
   escape: (value: unknown) => string;
   heading: (title: string, subtitle: string, action?: string) => string;

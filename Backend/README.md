@@ -39,6 +39,45 @@ If startup reports a Redis connection failure (or `Connection is closed.`), run 
 
 Local object storage uses the [PGSTY Silo MinIO fork](https://github.com/pgsty/silo) and its matching client, pinned to `RELEASE.2026-10-26T00-00-00Z`. The upstream `minio/minio` and `minio/mc` images are no longer publicly pullable. Silo supports the existing S3 endpoint, `MINIO_*` credentials, and storage volume. If an older checkout fails with `pull access denied for minio/mc`, use the updated Compose file, run `docker compose pull`, then `docker compose up -d`.
 
+### Local Kokoro voice service
+
+Kokoro is an optional CPU service in the `speech` Compose profile, using the
+[Kokoro-FastAPI v0.10.0 release](https://github.com/remsky/Kokoro-FastAPI/releases/tag/v0.10.0).
+The image includes the speech model. No GPU or paid speech API is required; it
+uses your machine's CPU, memory and disk space. From `Backend`, run:
+
+```bash
+docker compose --profile speech up -d kokoro
+docker compose ps kokoro
+docker compose logs -f kokoro
+```
+
+The first image download and startup may take time. Once healthy, open
+[Kokoro API docs](http://127.0.0.1:8880/docs). Test the service with synthetic text:
+
+```bash
+curl --fail --silent --show-error http://127.0.0.1:8880/v1/audio/voices
+curl --fail --show-error --max-time 120 \
+  http://127.0.0.1:8880/v1/audio/speech \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"kokoro","voice":"af_bella","input":"Welcome to your assessment. Please explain how you would investigate the fault safely.","response_format":"wav"}' \
+  --output /tmp/nexus-kokoro-test.wav
+```
+
+Play `/tmp/nexus-kokoro-test.wav` to assess pronunciation and generation speed.
+The service binds only to this computer's loopback address. It does not use the
+backend `.env` or receive application secrets. Stop only this service with
+`docker compose stop kokoro`.
+
+When enabling backend synthesis, use `TTS_PROVIDER=compatible`,
+`TTS_BASE_URL=http://127.0.0.1:8880/v1`, `TTS_MODEL=kokoro` and
+`TTS_VOICE=af_bella` in the backend `.env`, then restart the API. No TTS API key is
+needed for this loopback-only development service. If the API is later run in the
+same Compose network, use `http://kokoro:8880/v1` instead. The applicant portal follows `TTS_PROVIDER`: `compatible` requests question audio
+from the authenticated backend, `browser` explicitly uses browser speech, and
+`disabled` turns off spoken questions. The default example uses Kokoro with the
+female `af_bella` voice. Restart the API after editing `.env`.
+
 - Swagger UI: [http://localhost:4000/docs](http://localhost:4000/docs)
 - OpenAPI JSON: [http://localhost:4000/api/v1/openapi.json](http://localhost:4000/api/v1/openapi.json)
 - Mailpit local email inbox: [http://localhost:8025](http://localhost:8025)

@@ -1,7 +1,7 @@
 import { allBookingPages } from './bookings.js';
 import { voiceCapability } from './assessment-speech.js';
 export function createAssessmentStore({ client, onChange = () => {}, onUnauthorized = () => {}, makeKey = () => crypto.randomUUID() }) {
-  const empty = () => ({ owner: '', bookingId: '', requestedId: '', status: 'idle', preflight: null, session: null, report: null, booking: null, busy: false, error: '', requiresMfa: false, draft: '', uncertain: false, transcript: null, recording: 'idle', devices: { camera: 'NOT_REQUESTED', microphone: 'NOT_REQUESTED', speakerConfirmed: false }, startDraft: {}, spokenQuestions: false, speaking: false });
+  const empty = () => ({ owner: '', bookingId: '', requestedId: '', status: 'idle', preflight: null, session: null, report: null, booking: null, busy: false, error: '', requiresMfa: false, draft: '', uncertain: false, transcript: null, recording: 'idle', devices: { camera: 'NOT_REQUESTED', microphone: 'NOT_REQUESTED', speakerConfirmed: false }, startDraft: {}, spokenQuestions: false, speaking: false, preparingSpeech: false, lastSpokenPromptId: '' });
   let state = empty(), version = 0, pending = null, transcriptionVersion = 0, transcribing = false;
   const current = v => v === version;
   const fail = error => { state.error = error.message || 'Unable to load your assessment.'; state.requiresMfa = error.code === 'MFA_REQUIRED'; if (error.status === 401) onUnauthorized(); };

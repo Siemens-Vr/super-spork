@@ -18,7 +18,7 @@ async function allPages(read) {
   }
 }
 
-export function createCareerStore({ client, onChange = () => {}, onUnauthorized = () => {}, onAbandoned = () => {} }) {
+export function createCareerStore({ client, onChange = () => {}, onUnauthorized = () => {}, onAbandoned = () => {}, onPrepared = () => {} }) {
   const empty = () => ({ ownerId: null, status: 'idle', items: [], industries: [], companies: [], qualifications: [], activeTarget: null, selectedId: '', detail: null, frameworks: [], detailStatus: 'idle', detailError: '', draft: null, busy: false, uncertain: false, error: '', notice: '', recoveryTargetId: '', recoveryReason: '' });
   let state = empty(), generation = 0, detailVersion = 0;
   const current = (version, owner) => version === generation && owner === state.ownerId;
@@ -159,6 +159,8 @@ export function createCareerStore({ client, onChange = () => {}, onUnauthorized 
         const attempt = await client.prepareAssessmentTarget(target.id, blueprintId);
         if (!current(version, owner)) return false;
         state.activeTarget = { ...target, status: 'PREPARED', attempt };
+        // Clear cached eligibility before the final notification starts its fresh read.
+        onPrepared();
         state.notice = 'Your career target has been prepared and saved. Its choices are now locked.';
         state.uncertain = false;
         return true;

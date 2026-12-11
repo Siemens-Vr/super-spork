@@ -93,3 +93,31 @@ The real text-mode browser assessment then completed all three approved fixture 
 Real browser observations in the Codex in-app browser: authenticated booking selection, preflight, explicit text-mode start and an approved scenario were exercised. Camera access reported “Requested device not found”; a microphone request remained pending and the page recovered after its 20-second timeout. The speaker-test action completed, but human audibility was not confirmed. Browser speech synthesis reported failure and the visible-text fallback remained usable. Consequently live camera preview, microphone capture, technical-vocabulary transcription across speech styles and a complete spoken interview are **not verified** in this environment. No real microphone recording was sent to a speech provider. Backend speech success/outage cases use mocks and do not establish hardware success.
 
 Implementation references: [LangGraph persistence](https://docs.langchain.com/oss/javascript/langgraph/persistence) and [Graph API](https://docs.langchain.com/oss/javascript/langgraph/graph-api). The checkpoint saver implements the installed package's typed persistence contract.
+
+
+### Interview assistance and mandatory classification
+
+Model output requires `responseKind`: `RELEVANT`, `UNRELATED`, `DECLINED`,
+`REPEAT_REQUEST`, `CLARIFICATION_REQUEST`, `TIME_REQUEST`, or `PROCESS_QUESTION`.
+The provider rejects missing/unknown classifications and invalid action/evaluation
+combinations. Graph validation also runs before persisting an AI-node result,
+allowing an invalid generation to resume from the same confirmed answer instead
+of treating it as relevant evidence.
+
+Ordinary assistance preserves the scenario cursor, technical follow-up count,
+unrelated-answer clarification flag, previous relevance flag and evaluations.
+Repeat requests use the retained technical prompt, including a technical follow-up,
+rather than the latest operational reply. Neutral wording clarification uses the
+model's bounded rephrase under the no-hints instruction. Timing replies are built
+from the server deadline, not a model estimate; they state the time as of the
+reply. Other process replies explain the current review/confirmation and skip
+flow. Assistance is still subject to the assessment window and existing rate
+limits; it does not extend the deadline. Only unrelated responses use the single
+non-answer clarification opportunity. Explicit skips preserve prior relevant
+evidence. No database migration or frontend layout change is required.
+
+Regression coverage includes repeated help after both budgets are exhausted,
+repeating a technical follow-up, authoritative timing, neutral rephrasing,
+mandatory classification, invalid-output resume and prior-evidence preservation.
+The tests use controlled provider outputs; real-model classification and
+rephrasing accuracy still require evaluation against approved examples.

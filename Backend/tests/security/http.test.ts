@@ -58,6 +58,18 @@ describe('HTTP security without external services', () => {
     expect(r.status).toBe(401);
     expect(r.body.error.code).toBe('AUTHENTICATION_REQUIRED');
   });
+  it('requires a session before browsing or revealing private training records', async () => {
+    for (const path of [
+      '/api/v1/training',
+      '/api/v1/training/mine',
+      '/api/v1/training/courses',
+      '/api/v1/admin/training/requests',
+    ]) {
+      const response = await request(app).get(path);
+      expect(response.status).toBe(401);
+      expect(response.headers['cache-control']).toBe('no-store');
+    }
+  });
   it('requires a session before revealing a shortlist, an access request, or admin hiring data', async () => {
     for (const path of [
       '/api/v1/employer/candidates',
@@ -131,6 +143,7 @@ describe('HTTP security without external services', () => {
     expect(r.body.openapi).toBe('3.1.0');
     expect(Object.keys(r.body.components.schemas.ProfileUpdate.properties).sort()).toEqual([
       'country',
+      'currentlyStudying',
       'discipline',
       'legalName',
       'phone',
@@ -156,6 +169,14 @@ describe('HTTP security without external services', () => {
     ]);
     expect(Object.keys(r.body.paths).length).toBeGreaterThan(50);
     expect(r.body.paths['/institutions'].get).toBeDefined();
+    expect(r.body.paths['/admin/hiring/interviews/{attemptId}/retry'].post).toBeDefined();
+    expect(r.body.components.schemas.MockInterviewRetryInput.required).toContain(
+      'previousInterviewId',
+    );
+    expect(r.body.components.schemas.MockInterviewOutcomeInput.required).toContain('interviewId');
+    expect(
+      r.body.components.schemas.AssessmentAttempt.properties.mockInterviewHistory,
+    ).toBeDefined();
     expect(r.body.paths['/applicants/me/career-preferences']).toBeUndefined();
     expect(r.body.paths['/assessments/bookings/{id}/prepare']).toBeUndefined();
     expect(r.body.components.schemas.Preferences).toBeUndefined();
